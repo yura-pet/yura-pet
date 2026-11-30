@@ -8,6 +8,10 @@
  *        HOOK_KEY   = 一串密碼（要跟 LINE Webhook 網址後面的 ?key= 一樣）
  *   2. 執行一次 setup 函式，允許權限
  *   3. 部署 → 新增部署作業 → 網頁應用程式（執行身分：我；存取權：所有人）
+ *
+ * 新預約通知（有人在網站預約、填匯款資料，就傳 LINE 給你）：
+ *   1. 指令碼屬性再加一個 ADMIN_USER_ID = LINE Developers → Basic settings 最下面的「Your user ID」
+ *   2. 執行一次 notifySetup 函式，允許權限 → 你的 LINE 會收到「設定完成」
  */
 var PROJECT = 'yura-booking';
 var FS = 'https://firestore.googleapis.com/v1/projects/' + PROJECT + '/databases/(default)/documents/';
@@ -118,4 +122,78 @@ function setup() {
   folder_(DriveApp.getRootFolder(), 'Yura LINE 照片');
   fsUpdate('lineUsers/_test', { name: '連線測試（可以刪除）', lastAt: Date.now(), lastText: '設定成功 🎉' });
   Logger.log('✅ 設定成功！可以去部署了');
+}
+
+// ================= 新預約通知 =================
+var MANAGER_URL = 'https://yura-pet.github.io/yura-pet/manager/';
+
+// 第一次執行：把現有的預約標成「已通知」、傳一則測試訊息、設定每分鐘檢查一次
+function notifySetup() {
+  if (!prop('LINE_TOKEN')) throw new Error('還沒設定指令碼屬性 LINE_TOKEN');
+  if (!prop('ADMIN_USER_ID')) throw new Error('還沒設定指令碼屬性 ADMIN_USER_ID（LINE Developers → Basic settings →「Your user ID」）');
+  checkNew_(true);
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'checkNew') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('checkNew').timeBased().everyMinutes(1).create();
+  pushToMe_('✅ 預約通知設定完成！\n之後有人在網站預約、或填了匯款資料，我都會在這裡通知你 🔔');
+  Logger.log('✅ 設定完成！你的 LINE 應該收到一則訊息了');
+}
+
+// 每分鐘自動執行
+function checkNew() { checkNew_(false); }
+
+function checkNew_(silent) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return;
+  try {
+    var since = Date.now() - 3 * 86400000;
+    fsRecent_('bookings', since).forEach(function (b) {
+      if (!b.web || b.notifiedAt) return;
+      if (!silent) pushToMe_(['🔔 有新的網站預約！', '',
+        '毛孩：' + (b.pet || ''), '項目：' + (b.service || ''), '時間：' + (b.date || '') + ' ' + (b.time || ''),
+        '方式：' + (b.method || ''), 'Email：' + (b.contact || ''), '', '到後台確認 👉 ' + MANAGER_URL].join('\n'));
+      fsUpdate('bookings/' + b._id, { notifiedAt: Date.now() });
+    });
+    fsRecent_('payments', since).forEach(function (p) {
+      if (p.notifiedAt) return;
+      if (!silent) pushToMe_(['💰 客人說已經匯款了', '',
+        '匯款人：' + (p.payer || ''), '帳號後五碼：' + (p.last5 || ''), '金額：NT$' + Number(p.amount || 0).toLocaleString('en-US'),
+        '', '對帳後到後台按「付清」👉 ' + MANAGER_URL].join('\n'));
+      fsUpdate('payments/' + p._id, { notifiedAt: Date.now() });
+    });
+  } finally { lock.releaseLock(); }
+}
+
+function pushToMe_(text) {
+  var r = UrlFetchApp.fetch('https://api.line.me/v2/bot/message/push', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + prop('LINE_TOKEN') },
+    payload: JSON.stringify({ to: prop('ADMIN_USER_ID'), messages: [{ type: 'text', text: String(text).slice(0, 4900) }] })
+  });
+  if (r.getResponseCode() >= 300) throw new Error('LINE ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 300));
+}
+
+// 讀最近建立的資料（createdAt >= since）
+function fsRecent_(col, since) {
+  var r = UrlFetchApp.fetch(FS.replace(/\/$/, '') + ':runQuery', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'x-goog-user-project': PROJECT },
+    payload: JSON.stringify({ structuredQuery: { from: [{ collectionId: col }], limit: 100,
+      where: { fieldFilter: { field: { fieldPath: 'createdAt' }, op: 'GREATER_THAN_OR_EQUAL', value: { integerValue: String(since) } } } } })
+  });
+  if (r.getResponseCode() >= 300) throw new Error('Firestore ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 300));
+  return JSON.parse(r.getContentText()).filter(function (x) { return x.document; }).map(function (x) {
+    var o = fromFields_(x.document.fields || {}); o._id = x.document.name.split('/').pop(); return o;
+  });
+}
+function fromFields_(f) {
+  var o = {};
+  Object.keys(f).forEach(function (k) {
+    var v = f[k];
+    if ('stringValue' in v) o[k] = v.stringValue;
+    else if ('integerValue' in v) o[k] = Number(v.integerValue);
+    else if ('doubleValue' in v) o[k] = v.doubleValue;
+    else if ('booleanValue' in v) o[k] = v.booleanValue;
+    else o[k] = null;
+  });
+  return o;
 }
