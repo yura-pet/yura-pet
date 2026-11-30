@@ -80,7 +80,7 @@ export const SERVICES = {
     detailUrl: "guide-deceased.html",
     slot: "required",
     plans: withBundles([
-      { key: "basic", label: "離世溝通", meta: "30 分鐘", price: 2200, bundlePrice: 3000,
+      { key: "basic", label: "離世溝通", meta: "30 分鐘", price: 2200, bundlePrice: 3200,
         includes: ["離世溝通 30 分鐘", "提供錄音或文字紀錄"] },
       { key: "salvation", label: "離世溝通＋超度", meta: "離世溝通＋超度科儀", price: 7200, bundlePrice: 8000,
         includes: ["離世溝通 30 分鐘", "超度科儀＋儀式照片", "超度後的轉世推算"] }
