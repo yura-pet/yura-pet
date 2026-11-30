@@ -271,11 +271,13 @@ function minutesOf(b) {
 }
 const hasArt = b => /似顏繪/.test(b.service || "");
 const durTag = b => { const n = minutesOf(b); return [n ? `⏱ ${n} 分鐘` : "", hasArt(b) ? "🎨 似顏繪" : ""].filter(Boolean).join("・"); };
+// 客人在網站勾選同意的須知（存在備註裡）
+const agreeOf = b => { const m = String(b.note || "").match(/【客人已勾選同意的須知】（([^）]*)）\n((?:☑[^\n]*\n?)+)/); return m ? { at: m[1], items: m[2].trim().split("\n") } : null; };
 const payOf = b => DB.payments.find(x => x.id === b.id);
 const payNote = b => { const r = payOf(b); return r ? `💰 客人說已匯款：${r.payer}・後五碼 ${r.last5}` : ""; };
 function bookingLine(b) {
   const p = pay(b);
-  return [durTag(b), payOf(b) && p.st !== "paid" ? `💰 已匯款待確認（後五碼 ${payOf(b).last5}）` : "", b.photoCount ? `📷 ${b.photoCount}` : "", b.service, b.ext ? `加時 ${b.ext} 分` : "", b.method, b.channel && "於" + b.channel].filter(Boolean).join("・") + ` <span class="badge ${p.st}">${p.label}</span>` +
+  return [durTag(b), agreeOf(b) ? "☑ 已同意須知" : "", payOf(b) && p.st !== "paid" ? `💰 已匯款待確認（後五碼 ${payOf(b).last5}）` : "", b.photoCount ? `📷 ${b.photoCount}` : "", b.service, b.ext ? `加時 ${b.ext} 分` : "", b.method, b.channel && "於" + b.channel].filter(Boolean).join("・") + ` <span class="badge ${p.st}">${p.label}</span>` +
     (b.status !== "booked" ? ` <span class="badge st-${b.status}">${STATUS[b.status]}</span>` : "");
 }
 
@@ -524,6 +526,8 @@ function openBooking(b, preset = {}) {
   $("#f_depositPaid").checked = !!x.depositPaid;
   $("#f_balancePaid").checked = !!x.balancePaid;
   $("#f_note").value = x.note || "";
+  const ag = b && agreeOf(b);
+  $("#agreeInfo").textContent = ag ? `☑ 客人已勾選同意須知（${ag.at}）\n` + ag.items.join("\n") : ""; $("#agreeInfo").classList.toggle("hidden", !ag);
   $("#payInfo").textContent = b ? payNote(b) : ""; $("#payInfo").classList.toggle("hidden", !(b && payOf(b)));
   loadPhotos(b ? b.id : null);
   $("#bkDel").classList.toggle("hidden", !b);
