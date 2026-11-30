@@ -1,7 +1,7 @@
 // 資料存取層
 // - 有填 Firebase 設定：可預約時段照「Yura 預約管理」後台的設定，客人送出的預約會直接存進後台
 // - 沒填：照 config.js 的固定時段，預約只透過 LINE 傳送
-import { CONFIG } from "./config.js?v=20261130c";
+import { CONFIG } from "./config.js?v=20261130d";
 
 export const isLive = !!(CONFIG.firebase && CONFIG.firebase.apiKey && CONFIG.firebase.projectId);
 export const isDemo = !isLive;
@@ -102,8 +102,12 @@ export async function createBooking(data) {
   const lines = (data.fields || []).slice(0, 40).map(f => `${s(f.label, 60)}：${s(f.value, 1500)}`);
   const second = (data.slots || [])[1];
   const ext = (data.addons || []).find(a => /^ext\d+$/.test(a.key));
+  const tw = new Date((data.agreedAt || Date.now()) + 8 * 3600e3).toISOString().replace("T", " ").slice(0, 16);
+  const agreed = (data.agreedItems || []).slice(0, 12).map(t => `☑ ${s(t, 300)}`);
   const note = [
-    "【網站預約】", ...lines,
+    "【網站預約】",
+    ...(agreed.length ? [`【客人已勾選同意的須知】（${tw} 台灣時間）`, ...agreed, ""] : []),
+    ...lines,
     second ? `第二志願：${second.date} ${second.time}` : "",
     data.customTimes ? `自己提供的時間：${s(data.customTimes, 500)}` : "",
     (data.addons || []).length ? `加購：${data.addons.map(a => s(a.label, 60)).join("、")}` : "",

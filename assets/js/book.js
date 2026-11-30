@@ -1,6 +1,6 @@
-import { chrome, esc, toast, copyText, lineHref, lineMessageHref } from "./common.js?v=20261130c";
-import { SERVICES, SERVICE_ORDER, money } from "./services.js?v=20261130c";
-import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel } from "./db.js?v=20261130c";
+import { chrome, esc, toast, copyText, lineHref, lineMessageHref } from "./common.js?v=20261130d";
+import { SERVICES, SERVICE_ORDER, money } from "./services.js?v=20261130d";
+import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel } from "./db.js?v=20261130d";
 
 chrome("book", { cta: false });
 
@@ -406,7 +406,9 @@ async function submit() {
     slots: hasSlotStep() ? state.picks.map(id => slots.find(y => y.id === id)).filter(Boolean).map(x => ({ date: x.date, time: x.time })) : [],
     slotLabels: hasSlotStep() ? state.picks.map(id => slotLabel(slots.find(x => x.id === id))) : [],
     customTimes: hasSlotStep() && state.noFit ? state.customTimes.trim().slice(0, 1000) : "",
-    agreed: true
+    agreed: true,
+    agreedItems: [...svc().mustKnow.filter((_, i) => state.agreed[i]), "我是毛孩的主要照顧者，也了解「完成全額付款，才算預約成功」。"],
+    agreedAt: Date.now()
   };
   try {
     state.code = await createBooking(data);
