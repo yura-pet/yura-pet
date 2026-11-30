@@ -3,7 +3,7 @@
 
 // 套組方案（溝通＋似顏繪）的 key 都以 -art 結尾
 export const isBundle = key => /-art$/.test(key || "");
-// 套組價 = 溝通價 + 這個金額；劃掉的原價 = 溝通價 + ART_ALONE（單獨委託手繪 NT$1,500）；有 bundlePrice 的方案直接用那個價錢
+// 套組價 = 溝通價 + 1000；劃掉的原價 = 溝通價 + 1500（單獨委託手繪），所以每個套組都省 500
 const BUNDLE_EXTRA = 1000;
 const ART_ALONE = 1500;
 function withBundles(plans, skip = []) {
@@ -80,9 +80,9 @@ export const SERVICES = {
     detailUrl: "guide-deceased.html",
     slot: "required",
     plans: withBundles([
-      { key: "basic", label: "離世溝通", meta: "30 分鐘", price: 2200, bundlePrice: 3200,
+      { key: "basic", label: "離世溝通", meta: "30 分鐘", price: 2200,
         includes: ["離世溝通 30 分鐘", "提供錄音或文字紀錄"] },
-      { key: "salvation", label: "離世溝通＋超度", meta: "離世溝通＋超度科儀", price: 7200, bundlePrice: 8000,
+      { key: "salvation", label: "離世溝通＋超度", meta: "離世溝通＋超度科儀", price: 7200,
         includes: ["離世溝通 30 分鐘", "超度科儀＋儀式照片", "超度後的轉世推算"] }
     ]),
     methods: ["照片＋視訊", "照片＋語音", "照片＋文字"],
