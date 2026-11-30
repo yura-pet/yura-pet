@@ -680,7 +680,35 @@ async function saveCfg(next, msg) {
 const timeSelect = (attrs, exclude = [], label = "＋ 加時段") =>
   `<select class="tadd" ${attrs}><option value="">${label}</option>${TIMES.filter(t => !exclude.includes(t)).map(t => `<option>${t}</option>`).join("")}</select>`;
 
+// ---- 一鍵套用的時段設定（Yura 交代的調整）----
+const PRESETS = [{
+  id: "2026-12-a", title: "12 月時段調整",
+  lines: ["12/4（五）：只留 20:00，其他顯示已約滿", "每週五 12/11、12/18、12/25：11:00、14:00 顯示已約滿", "12/7（一）：11:00、14:00 顯示已約滿", "12/9（三）、12/30（三）：只留 11:00、20:00，其他顯示已約滿"],
+  apply: c => {
+    const extra = { ...c.extra }, blocked = { ...c.blocked }, full = { ...(c.full || {}) };
+    const add = (o, d, ts) => { o[d] = sortT([...(o[d] || []), ...ts]); };
+    ["2026-12-04", "2026-12-11", "2026-12-18", "2026-12-25"].forEach(d => { add(extra, d, ["11:00", "14:00"]); add(full, d, ["11:00", "14:00"]); });
+    add(full, "2026-12-04", ["15:00", "19:00"]);
+    blocked["2026-12-07"] = (blocked["2026-12-07"] || []).filter(t => t !== "11:00" && t !== "14:00");
+    add(full, "2026-12-07", ["11:00", "14:00"]);
+    ["2026-12-09", "2026-12-30"].forEach(d => add(full, d, ["14:00", "15:00", "19:00"]));
+    return { extra, blocked, full };
+  }
+}];
+function renderPresets() {
+  const box = $("#presetBox"); if (!box) return;
+  const done = cfg().presets || {};
+  const todo = PRESETS.filter(p => !done[p.id]);
+  box.innerHTML = todo.map(p => `<div class="panel" style="border:2px solid var(--pink, #d79a82)"><div class="sec-head"><h3>✨ ${esc(p.title)}</h3></div>
+    <ul class="muted small">${p.lines.map(l => `<li>${esc(l)}</li>`).join("")}</ul>
+    <button class="btn primary" type="button" data-preset="${p.id}">一鍵套用</button></div>`).join("");
+  box.querySelectorAll("[data-preset]").forEach(b => b.onclick = async () => {
+    const p = PRESETS.find(x => x.id === b.dataset.preset); if (!p || !confirm(`套用「${p.title}」？`)) return;
+    const c = cfg(); await saveCfg({ ...p.apply(c), presets: { ...(c.presets || {}), [p.id]: Date.now() } }, `已套用「${p.title}」✨`);
+  });
+}
 function renderSlots() {
+  renderPresets();
   const c = cfg(), order = [1, 2, 3, 4, 5, 6, 0];
   $("#weekly").innerHTML = order.map(wd => `<div class="wk-row"><b>週${WD[wd]}</b><div class="tchips">
     ${(c.weekly[wd] || []).map(t => `<span class="tchip">${t}<button type="button" data-wkdel="${wd}|${t}" aria-label="刪除">✕</button></span>`).join("")}

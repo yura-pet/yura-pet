@@ -1,6 +1,6 @@
-import { chrome, esc, toast, copyText, lineHref, lineMessageHref } from "./common.js?v=20261126q";
-import { SERVICES, SERVICE_ORDER, money } from "./services.js?v=20261126q";
-import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel } from "./db.js?v=20261126q";
+import { chrome, esc, toast, copyText, lineHref, lineMessageHref } from "./common.js?v=20261130a";
+import { SERVICES, SERVICE_ORDER, money } from "./services.js?v=20261130a";
+import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel } from "./db.js?v=20261130a";
 
 chrome("book", { cta: false });
 
@@ -453,16 +453,18 @@ function stepDone() {
   const h = lineHref(settings);
   const send = lineMessageHref(settings, text);
   stage.innerHTML = `
-    <p class="center">已經收到你的預約了，謝謝你 ✨</p>
-    <div class="note warn"><b>最後一步：</b>${send
+    <h2 class="center">還差 2 步，預約才算完成！</h2>
+    <div class="note warn"><b>⚠️ 一定要把預約資料傳到 LINE！</b><br>沒有傳到 LINE，我就不會知道你預約了。</div>
+    <h3>① 把預約資料傳到 LINE</h3>
+    <p>${send
       ? "按下面的「傳到 LINE」，LINE 會自動打開並幫你填好預約資料，<b>直接按送出</b>就可以了。接著再<b>傳毛孩照片</b>給我。"
-      : "請按下面的按鈕複製預約資料，回到 LINE 貼給我，並且<b>一起傳毛孩照片</b>。"}</div>
+      : "請按下面的按鈕複製預約資料，回到 LINE 貼給我，並且<b>一起傳毛孩照片</b>。"}</p>
     <div class="row-btns">
       ${send ? `<a class="btn line big" href="${send}" target="_blank" rel="noopener">📩 傳到 LINE</a>` : ""}
       <button class="btn ${send ? "" : "primary big"}" id="copy" type="button">${send ? "LINE 沒有自動填好？改用複製" : "複製預約資料"}</button>
       ${!send && h ? `<a class="btn line big" href="${h}" target="_blank" rel="noopener">開啟 LINE</a>` : ""}
     </div>
-    ${bankHtml()}
+    ${bankHtml() ? `<h3>② 匯款</h3>${bankHtml()}` : ""}
     <div class="note">📷 記得準備：${svc().prepare.map(esc).join("；")}</div>
     <div class="row-btns"><a class="btn ghost" href="index.html">回到首頁</a></div>`;
   const pd = $("#payDone");
