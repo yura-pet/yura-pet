@@ -738,6 +738,16 @@ const timeSelect = (attrs, exclude = [], label = "＋ 加時段") =>
 
 // ---- 一鍵套用的時段設定（Yura 交代的調整）----
 const PRESETS = [{
+  id: "2026-12-01-a", title: "明天 12/1（二）時段調整",
+  lines: ["11:00、14:00 顯示已約滿", "加開晚上 18:30"],
+  apply: c => {
+    const d = "2026-12-01", extra = { ...c.extra }, blocked = { ...c.blocked }, full = { ...(c.full || {}) };
+    blocked[d] = (blocked[d] || []).filter(t => t !== "11:00" && t !== "14:00");
+    full[d] = sortT([...(full[d] || []), "11:00", "14:00"]);
+    extra[d] = sortT([...(extra[d] || []), "18:30"]);
+    return { extra, blocked, full };
+  }
+}, {
   id: "2026-12-a", title: "12 月時段調整",
   lines: ["12/4（五）：只留 20:00，其他顯示已約滿", "每週五 12/11、12/18、12/25：11:00、14:00 顯示已約滿", "12/7（一）：11:00、14:00 顯示已約滿", "12/9（三）、12/30（三）：只留 11:00、20:00，其他顯示已約滿"],
   apply: c => {
