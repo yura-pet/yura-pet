@@ -135,7 +135,10 @@ async function cleanupTaken() {
 }
 async function put(kind, item) {
   const list = DB[kind], i = list.findIndex(x => x.id === item.id);
-  const prevKey = kind === "bookings" && i >= 0 ? takenKeyOf(list[i]) : "";
+  const prev = i >= 0 ? list[i] : null;
+  const prevKey = kind === "bookings" && prev ? takenKeyOf(prev) : "";
+  // 溝通紀錄只由 📝 存：存預約其他資料時，一律保留目前的紀錄、也不寫到雲端
+  if (kind === "bookings") { if (prev && "record" in prev) item.record = prev.record; }
   item.updatedAt = Date.now();
   if (kind === "bookings") item.takenKey = takenKeyOf(item);
   if (i >= 0) list[i] = item; else list.push(item);
@@ -143,8 +146,12 @@ async function put(kind, item) {
   if (mode === "cloud") {
     setSync("儲存中…");
     try {
-      await F.fs.setDoc(F.fs.doc(F.db, kind, item.id), clean(item));
-      if (kind === "bookings") await syncTaken(prevKey, item);
+      if (kind === "bookings") {
+        const { record, ...rest } = item, data = clean(rest);
+        if (prev) Object.keys(prev).forEach(k => { if (k !== "record" && !(k in data)) data[k] = F.fs.deleteField(); });
+        await F.fs.setDoc(F.fs.doc(F.db, kind, item.id), data, { merge: true });
+        await syncTaken(prevKey, item);
+      } else await F.fs.setDoc(F.fs.doc(F.db, kind, item.id), clean(item));
       setSync("已同步 " + nowHM());
     } catch (e) { setSync("⚠️ 儲存失敗"); toast("儲存到雲端失敗：" + e.message); throw e; }
   }
@@ -256,6 +263,7 @@ function render() {
   renderArts();
   renderPending();
   renderTrash();
+  renderCases();
   renderDayCtl();
   if (tab === "slots") renderSlots();
   renderLineList();
@@ -331,7 +339,7 @@ function rowHtml(b, showDate) {
   return `<div class="row" data-bk="${b.id}">
     <div class="when">${esc(b.time)}${showDate ? `<small>${dLabel(b.date)}</small>` : ""}</div>
     <div class="who"><b>${esc(b.pet)}｜${esc(custName(b))}</b><span class="tag">${esc(b.source || "")}</span><div>${bookingLine(b)}</div></div>
-    <div class="amt">${p.total !== null ? money(p.total) : ""}${active(b) && p.st !== "paid" && p.total !== null ? `<br><button class="btn small paid" type="button" data-payall="${b.id}">付清</button>` : ""}</div>
+    <div class="amt">${p.total !== null ? money(p.total) : ""}${active(b) && p.st !== "paid" && p.total !== null ? `<br><button class="btn small paid" type="button" data-payall="${b.id}">付清</button>` : ""}${canRecord(b) ? `<br><button class="rec-btn ${hasRecord(b) ? "on" : ""}" type="button" data-rec="${b.id}" title="${hasRecord(b) ? "看溝通紀錄" : "填溝通紀錄"}" aria-label="溝通紀錄">📝</button>` : ""}</div>
   </div>`;
 }
 
@@ -632,7 +640,7 @@ async function trashBooking(b) {
   persistLocal(); render();
   if (mode === "cloud") {
     try {
-      await F.fs.setDoc(F.fs.doc(F.db, "bookings", b.id), clean(t));
+      await F.fs.updateDoc(F.fs.doc(F.db, "bookings", b.id), { deletedAt: t.deletedAt, updatedAt: t.updatedAt });
       if (prevKey) await syncTaken(prevKey, { ...b, status: "cancelled" });
       setSync("已同步 " + nowHM());
     } catch (e) { toast("刪除失敗：" + e.message); loadAll(); return; }
@@ -645,8 +653,9 @@ async function restoreBooking(id) {
   const conflict = DB.bookings.find(x => active(x) && b.status !== "cancelled" && x.date === b.date && x.time === b.time);
   if (conflict && !confirm(`${dLabel(b.date)} ${b.time} 已經有「${conflict.pet}｜${custName(conflict)}」的預約，還是要救回來嗎？`)) return;
   DB.trash = DB.trash.filter(x => x.id !== id);
+  DB.bookings.push(t); // 讓 put 知道要把雲端的 deletedAt 拿掉
   try { await put("bookings", b); toast(`已救回「${b.pet}」${dLabel(b.date)} ${b.time} ✨`); }
-  catch { DB.trash.unshift(t); render(); }
+  catch { DB.bookings = DB.bookings.filter(x => x.id !== id); DB.trash.unshift(t); render(); }
 }
 async function purgeTrash() {
   const old = (DB.trash || []).filter(b => Date.now() - b.deletedAt > TRASH_DAYS * 86400e3);
@@ -1010,8 +1019,212 @@ async function moveArt(id, dir) {
   try { await put("arts", { ...a, status: ART_ORDER[i] }); toast(`「${a.pet}」→ ${ART_STATUS[ART_ORDER[i]]}`); } catch {}
 }
 
+// ================= 溝通紀錄＋案例 =================
+const REC_TAGS = ["想念", "生氣", "吃醋", "搬家", "新成員", "生病", "最後的話", "感謝", "愧疚"];
+const CONSENT = { ask: "還沒問", yes: "同意分享", no: "不同意分享" };
+const canRecord = b => !b.deletedAt && ["booked", "done"].includes(b.status) && /^\d{4}-\d{2}-\d{2}$/.test(b.date || "")
+  && (b.date < todayStr() || (b.date === todayStr() && b.status === "done"));
+const hasRecord = b => !!(b.record && (((b.record.items || []).some(x => (x.q || "").trim() || (x.a || "").trim())) || (b.record.summary || "").trim()));
+const svcShort = s => String(s || "").split("｜").pop().replace(/（[^）]*）/g, "").trim() || String(s || "");
+const petLabel = p => p.name + ((p.species || p.sex) ? `（${[p.species, p.sex].filter(Boolean).join("，")}）` : "");
+const slashDate = s => { const [y, m, d] = s.split("-"); return `${y}/${+m}/${+d}`; };
+const daysSince = s => Math.round((parseYmd(todayStr()) - parseYmd(s)) / 864e5);
+function petsFromBooking(b) {
+  const fromNote = [...String(b.note || "").matchAll(/^寵物 \d+：([^（\n]+)(?:（([^）]*)）)?/gm)]
+    .map(m => { const pt = (m[2] || "").split("・"); return { name: m[1].trim(), species: pt[0] || "", sex: /^[公母]$/.test(pt[1] || "") ? pt[1] : "" }; });
+  const list = fromNote.length ? fromNote : String(b.pet || "").split(/[、,，/]/).map(x => x.trim()).filter(Boolean).map(name => ({ name, species: "", sex: "" }));
+  const olds = [...DB.bookings, ...(DB.trash || [])].filter(x => x.id !== b.id && b.customerId && x.customerId === b.customerId && x.record).flatMap(x => x.record.pets || []);
+  return (list.length ? list : [{ name: "", species: "", sex: "" }]).map(p => {
+    const o = olds.find(q => q.name === p.name); // 補一次就記住
+    return o ? { name: p.name, species: p.species || o.species || "", sex: p.sex || o.sex || "" } : p;
+  });
+}
+const allTags = () => [...new Set([...REC_TAGS, ...DB.bookings.flatMap(b => (b.record && b.record.tags) || [])])];
+
+function aiText(b) {
+  const r = b.record, pets = r.pets || [], multi = pets.length > 1;
+  const out = [`日期：${slashDate(b.date)}`, `毛孩：${pets.map(petLabel).join("、")}`, `服務：${svcShort(b.service)}`,
+    `重點：${(r.summary || "").trim()}`, `關鍵字：${(r.tags || []).join("、")}`];
+  (r.items || []).filter(x => (x.q || "").trim() || (x.a || "").trim()).forEach((x, i) => {
+    out.push("", `第 ${i + 1} 題`, `主人想問${multi && x.pet ? `（${x.pet}）` : ""}：${(x.q || "").trim()}`, `毛孩回覆：${(x.a || "").trim()}`);
+  });
+  return out.join("\n");
+}
+async function copyPlain(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch {}
+  try { const ta = document.createElement("textarea"); ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.append(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove(); return ok; } catch { return false; }
+}
+async function saveRecord(id, rec) {
+  const b = DB.bookings.find(x => x.id === id); if (!b) return;
+  const r = { ...rec, updatedAt: Date.now() };
+  b.record = r; persistLocal(); render();
+  if (mode === "cloud") {
+    setSync("儲存中…");
+    try { await F.fs.updateDoc(F.fs.doc(F.db, "bookings", id), { record: clean(r) }); setSync("已同步 " + nowHM()); }
+    catch (e) { setSync("⚠️ 儲存失敗"); toast("溝通紀錄儲存失敗：" + e.message); throw e; }
+  }
+}
+
+let recId = null, recDraft = null;
+const recDlg = $("#recDlg");
+$("#recForm").onsubmit = e => e.preventDefault(); // 按 Enter 不要關掉視窗
+function openRecord(id) {
+  const b = DB.bookings.find(x => x.id === id); if (!b) return;
+  recId = id;
+  if (hasRecord(b)) recView(); else recEdit();
+  if (!recDlg.open) recDlg.showModal();
+}
+function recHead(b) {
+  return `<div class="rec-meta">${esc(dLabel(b.date))} ${esc(b.time || "")}・${esc(svcShort(b.service))}<small>客人：${esc(custName(b))}</small></div>`;
+}
+function recView() {
+  const b = DB.bookings.find(x => x.id === recId); if (!b) return recDlg.close();
+  const r = b.record || {}, multi = (r.pets || []).length > 1;
+  $("#recTitle").textContent = `📝 ${(r.pets || []).map(p => p.name).join("、") || b.pet}`;
+  $("#recBody").innerHTML = `${recHead(b)}
+    <div class="rec-pets">${(r.pets || []).map(p => `<span class="rec-chip">${esc(petLabel(p))}</span>`).join("")}</div>
+    ${r.summary ? `<div class="rec-sum">💡 ${esc(r.summary)}</div>` : ""}
+    <div class="rec-tags">${(r.tags || []).map(t => `<span class="rec-chip on">${esc(t)}</span>`).join("")}<span class="rec-consent c-${r.consent || "ask"}">${CONSENT[r.consent || "ask"]}</span></div>
+    ${(r.items || []).filter(x => (x.q || "").trim() || (x.a || "").trim()).map((x, i) => `<div class="rec-qa">
+      <div class="rec-qn">第 ${i + 1} 題${multi && x.pet ? `・${esc(x.pet)}` : ""}</div>
+      <div class="rec-q"><b>主人想問</b>${esc(x.q || "")}</div>
+      <div class="rec-a"><b>毛孩回覆</b>${esc(x.a || "")}</div></div>`).join("") || `<div class="empty">還沒有問答</div>`}
+    ${r.updatedAt ? `<small class="muted">最後更新：${fmtTs(r.updatedAt)}</small>` : ""}`;
+  $("#recFoot").innerHTML = `<button class="btn" type="button" id="recEditBtn">✏️ 編輯</button><span class="spacer"></span>
+    <button class="btn primary" type="button" id="recCopy">📋 複製給 AI</button>`;
+  $("#recEditBtn").onclick = () => recEdit();
+  $("#recCopy").onclick = async () => toast(await copyPlain(aiText(b)) ? "已複製（只有毛孩資料，沒有客人資料）✨" : "複製失敗");
+}
+function recEdit() {
+  const b = DB.bookings.find(x => x.id === recId); if (!b) return recDlg.close();
+  const r = b.record ? JSON.parse(JSON.stringify(b.record)) : {};
+  recDraft = {
+    pets: (r.pets && r.pets.length) ? r.pets : petsFromBooking(b),
+    items: (r.items && r.items.length) ? r.items : [{ pet: "", q: "", a: "" }],
+    summary: r.summary || "", tags: r.tags || [], consent: r.consent || "ask"
+  };
+  $("#recTitle").textContent = `📝 ${hasRecord(b) ? "編輯" : "填寫"}溝通紀錄`;
+  drawRecEdit(b);
+  $("#recFoot").innerHTML = `<button class="btn" type="button" id="recCancel">取消</button><span class="spacer"></span>
+    <button class="btn primary" type="button" id="recSave">儲存</button>`;
+  $("#recCancel").onclick = () => { if (hasRecord(b)) recView(); else recDlg.close(); };
+  $("#recSave").onclick = async () => {
+    syncRecDraft();
+    const d = recDraft;
+    d.pets = d.pets.map(p => ({ name: p.name.trim(), species: p.species.trim(), sex: p.sex })).filter(p => p.name);
+    d.items = d.items.map(x => ({ pet: x.pet || "", q: x.q.trim(), a: x.a.trim() })).filter(x => x.q || x.a);
+    d.summary = d.summary.trim();
+    if (!d.items.length && !d.summary) return toast("至少填一題問答，或一句話重點");
+    if (!d.pets.length) return toast("請填毛孩名字");
+    try { await saveRecord(recId, d); toast("溝通紀錄已儲存 ✨"); recView(); } catch {}
+  };
+}
+function syncRecDraft() {
+  const body = $("#recBody");
+  body.querySelectorAll("[data-pf]").forEach(el => { recDraft.pets[+el.dataset.i][el.dataset.pf] = el.value; });
+  body.querySelectorAll("[data-if]").forEach(el => { recDraft.items[+el.dataset.i][el.dataset.if] = el.value; });
+  const s = $("#recSummary"); if (s) recDraft.summary = s.value;
+  const c = body.querySelector("input[name=recConsent]:checked"); if (c) recDraft.consent = c.value;
+}
+function drawRecEdit(b) {
+  const d = recDraft, multi = d.pets.length > 1;
+  const petOpts = sel => `<option value="">（哪一隻）</option>` + d.pets.filter(p => p.name.trim()).map(p => `<option ${p.name === sel ? "selected" : ""}>${esc(p.name)}</option>`).join("");
+  const tags = [...new Set([...allTags(), ...d.tags])];
+  $("#recBody").innerHTML = `${recHead(b)}
+    <div class="rec-sec"><h4>毛孩</h4>
+      ${d.pets.map((p, i) => `<div class="rec-pet">
+        <input type="text" data-pf="name" data-i="${i}" value="${esc(p.name)}" placeholder="名字">
+        <input type="text" data-pf="species" data-i="${i}" value="${esc(p.species)}" list="dl_species" placeholder="物種（狗、貓…）">
+        <select data-pf="sex" data-i="${i}"><option value="">性別</option><option ${p.sex === "公" ? "selected" : ""}>公</option><option ${p.sex === "母" ? "selected" : ""}>母</option></select>
+        ${d.pets.length > 1 ? `<button class="btn small" type="button" data-petdel="${i}" aria-label="移除">✕</button>` : ""}</div>`).join("")}
+      <button class="btn small" type="button" id="recAddPet">＋ 加一隻</button></div>
+    <div class="rec-sec"><h4>一句話重點</h4><input type="text" id="recSummary" value="${esc(d.summary)}" placeholder="例：牠不是不愛新成員，是怕自己被取代"></div>
+    <div class="rec-sec"><h4>問答</h4>
+      ${d.items.map((x, i) => `<div class="rec-item">
+        <div class="rec-item-head"><b>第 ${i + 1} 題</b>${multi ? `<select data-if="pet" data-i="${i}">${petOpts(x.pet)}</select>` : ""}<span class="spacer"></span>
+          <button class="btn small" type="button" data-imv="${i}|-1" ${i === 0 ? "disabled" : ""} aria-label="上移">⬆</button>
+          <button class="btn small" type="button" data-imv="${i}|1" ${i === d.items.length - 1 ? "disabled" : ""} aria-label="下移">⬇</button>
+          <button class="btn small" type="button" data-idel="${i}" aria-label="刪除這題">🗑</button></div>
+        <label class="fld"><span>主人想問</span><textarea rows="2" data-if="q" data-i="${i}">${esc(x.q)}</textarea></label>
+        <label class="fld"><span>毛孩回覆</span><textarea rows="3" data-if="a" data-i="${i}">${esc(x.a)}</textarea></label></div>`).join("")}
+      <button class="btn small" type="button" id="recAddItem">＋ 加一題</button></div>
+    <div class="rec-sec"><h4>關鍵字</h4>
+      <div class="rec-tags">${tags.map(t => `<button type="button" class="rec-chip ${d.tags.includes(t) ? "on" : ""}" data-rtag="${esc(t)}">${esc(t)}</button>`).join("")}</div>
+      <div class="rec-newtag"><input type="text" id="recNewTag" placeholder="自己打新的關鍵字"><button class="btn small" type="button" id="recAddTag">加入</button></div></div>
+    <div class="rec-sec"><h4>分享同意</h4><div class="rec-consents">${Object.entries(CONSENT).map(([k, v]) => `<label><input type="radio" name="recConsent" value="${k}" ${d.consent === k ? "checked" : ""}> ${v}</label>`).join("")}</div></div>`;
+  const body = $("#recBody"), redraw = () => { const y = body.scrollTop; drawRecEdit(b); body.scrollTop = y; };
+  $("#recAddPet").onclick = () => { syncRecDraft(); d.pets.push({ name: "", species: "", sex: "" }); redraw(); };
+  body.querySelectorAll("[data-petdel]").forEach(bt => bt.onclick = () => { syncRecDraft(); d.pets.splice(+bt.dataset.petdel, 1); redraw(); });
+  $("#recAddItem").onclick = () => { syncRecDraft(); d.items.push({ pet: "", q: "", a: "" }); redraw(); const t = body.querySelectorAll('[data-if="q"]'); t[t.length - 1].focus(); };
+  body.querySelectorAll("[data-idel]").forEach(bt => bt.onclick = () => { syncRecDraft(); d.items.splice(+bt.dataset.idel, 1); if (!d.items.length) d.items.push({ pet: "", q: "", a: "" }); redraw(); });
+  body.querySelectorAll("[data-imv]").forEach(bt => bt.onclick = () => {
+    syncRecDraft(); const [i, dir] = bt.dataset.imv.split("|").map(Number), j = i + dir;
+    if (j < 0 || j >= d.items.length) return; [d.items[i], d.items[j]] = [d.items[j], d.items[i]]; redraw();
+  });
+  body.querySelectorAll("[data-rtag]").forEach(bt => bt.onclick = () => {
+    const t = bt.dataset.rtag; d.tags = d.tags.includes(t) ? d.tags.filter(x => x !== t) : [...d.tags, t]; bt.classList.toggle("on", d.tags.includes(t));
+  });
+  const addTag = () => { syncRecDraft(); const v = $("#recNewTag").value.trim().slice(0, 20); if (!v) return; if (!d.tags.includes(v)) d.tags.push(v); redraw(); };
+  $("#recAddTag").onclick = addTag;
+  $("#recNewTag").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); addTag(); } };
+}
+
+// ---- 案例分頁 ----
+function renderCases() {
+  const since = ymd(new Date(parseYmd(todayStr()).getTime() - 14 * 864e5));
+  const todo = DB.bookings.filter(b => canRecord(b) && !hasRecord(b) && b.date >= since).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const cc = $("#caseCnt"); cc.textContent = todo.length; cc.classList.toggle("hidden", !todo.length);
+  if (tab !== "cases") return;
+  $("#todoCnt").textContent = todo.length ? `${todo.length} 筆` : "";
+  $("#todoList").innerHTML = todo.length ? todo.map(b => {
+    const n = daysSince(b.date);
+    return `<div class="crow trow case-row" data-rec="${b.id}"><div class="cn"><b>${esc(b.pet)}</b> <small class="muted">${esc(custName(b))}</small>
+      <div>${esc(dLabel(b.date))} ${esc(b.time || "")}・${esc(svcShort(b.service))}</div></div>
+      <span class="todo-days ${n >= 3 ? "late" : ""}">${n === 0 ? "今天溝通完" : `溝通完 ${n} 天`}</span></div>`;
+  }).join("") : `<div class="empty">都整理好了 👍</div>`;
+
+  const recs = DB.bookings.filter(b => hasRecord(b));
+  const keep = (id, opts) => { const el = $(id), v = el.value; el.innerHTML = opts; if ([...el.options].some(o => o.value === v)) el.value = v; return el.value; };
+  const months = [...new Set(recs.map(b => b.date.slice(0, 7)))].sort().reverse();
+  const mon = keep("#cMonth", `<option value="">全部月份</option>` + months.map(m => `<option value="${m}">${+m.slice(0, 4)} 年 ${+m.slice(5)} 月</option>`).join(""));
+  const days = mon ? [...new Set(recs.filter(b => b.date.startsWith(mon)).map(b => b.date))].sort() : [];
+  $("#cDay").disabled = !mon;
+  const day = keep("#cDay", `<option value="">${mon ? "整個月" : "（先選月份）"}</option>` + days.map(d => `<option value="${d}">${dLabel(d)}</option>`).join(""));
+  const svc = keep("#cSvc", `<option value="">全部服務</option>` + [...new Set(recs.map(b => svcShort(b.service)))].sort().map(s => `<option>${esc(s)}</option>`).join(""));
+  const sp = keep("#cSpecies", `<option value="">全部物種</option>` + [...new Set(recs.flatMap(b => (b.record.pets || []).map(p => p.species)).filter(Boolean))].sort().map(s => `<option>${esc(s)}</option>`).join(""));
+  const tg = keep("#cTag", `<option value="">全部關鍵字</option>` + [...new Set(recs.flatMap(b => b.record.tags || []))].map(s => `<option>${esc(s)}</option>`).join(""));
+  const q = $("#cSearch").value.trim().toLowerCase(), share = $("#cShare").checked;
+  const list = recs.filter(b => {
+    const r = b.record;
+    if (mon && !b.date.startsWith(mon)) return false;
+    if (day && b.date !== day) return false;
+    if (svc && svcShort(b.service) !== svc) return false;
+    if (sp && !(r.pets || []).some(p => p.species === sp)) return false;
+    if (tg && !(r.tags || []).includes(tg)) return false;
+    if (share && r.consent !== "yes") return false;
+    if (q) {
+      const hay = [r.summary, ...(r.pets || []).map(p => p.name), b.pet, ...(r.items || []).flatMap(x => [x.q, x.a])].join(" ").toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  }).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+  $("#caseTotal").textContent = `${list.length} 筆`;
+  $("#caseList").innerHTML = list.length ? list.map(b => {
+    const r = b.record;
+    return `<div class="crow trow case-row" data-rec="${b.id}"><div class="cn">
+      <b>${esc((r.pets || []).map(p => p.name).join("、") || b.pet)}</b> <small class="muted">${esc(custName(b))}</small>
+      <div>${esc(dLabel(b.date))}・${esc(svcShort(b.service))}${(r.pets || []).some(p => p.species) ? "・" + esc([...new Set(r.pets.map(p => p.species).filter(Boolean))].join("、")) : ""}</div>
+      ${r.summary ? `<div class="rec-sum-line">💡 ${esc(r.summary)}</div>` : ""}
+      <div class="rec-tags">${(r.tags || []).map(t => `<span class="rec-chip on">${esc(t)}</span>`).join("")}</div></div>
+      <span class="rec-consent c-${r.consent || "ask"}">${CONSENT[r.consent || "ask"]}</span></div>`;
+  }).join("") : `<div class="empty">${recs.length ? "沒有符合的案例" : "還沒有溝通紀錄。到「待整理」點一筆開始填吧 📝"}</div>`;
+}
+["#cMonth", "#cDay", "#cSvc", "#cSpecies", "#cTag", "#cShare"].forEach(id => $(id).onchange = () => { if (id === "#cMonth") $("#cDay").value = ""; renderCases(); });
+$("#cSearch").oninput = renderCases;
+
 // ================= 事件 =================
 document.addEventListener("click", e => {
+  const rc = e.target.closest("[data-rec]"); if (rc) { e.stopPropagation(); return openRecord(rc.dataset.rec); }
   const am = e.target.closest("[data-artmove]"); if (am) { e.stopPropagation(); return moveArt(am.dataset.artmove, +am.dataset.dir); }
   const ac = e.target.closest("[data-art]"); if (ac) { const a = DB.arts.find(x => x.id === ac.dataset.art); if (a) openArt(a); return; }
   const pa = e.target.closest("[data-payall]"); if (pa) { e.stopPropagation(); return quickPayAll(pa.dataset.payall); }
@@ -1041,7 +1254,7 @@ $("#goToday").onclick = () => { const d = new Date(); view = new Date(d.getFullY
 function switchTab(t) {
   tab = t;
   document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x.dataset.tab === t));
-  ["day", "customers", "arts", "line", "slots", "stats"].forEach(k => $("#tab-" + k).classList.toggle("hidden", k !== t));
+  ["day", "customers", "cases", "arts", "line", "slots", "stats"].forEach(k => $("#tab-" + k).classList.toggle("hidden", k !== t));
   if (t === "stats") fillStatMonth();
   render();
 }
