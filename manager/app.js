@@ -98,17 +98,19 @@ async function syncTaken(prevKey, b) {
 }
 
 async function loadAll() {
-  if (mode === "local") { try { DB = JSON.parse(ls.get(LOCAL_KEY)) || DB; } catch {} fixDB(); render(); return; }
+  if (mode === "local") { try { DB = JSON.parse(ls.get(LOCAL_KEY)) || DB; } catch {} fixDB(); splitTrash(); render(); return; }
   setSync("同步中…");
   const { fs, db } = F;
   const snaps = await Promise.all(KINDS.map(k => fs.getDocs(fs.collection(db, k))));
   KINDS.forEach((k, i) => DB[k] = snaps[i].docs.map(d => ({ ...d.data(), id: d.id })));
+  splitTrash();
   await linkWebBookings();
   await linkLineUsers();
   if (!DB.settings.length) { await put("settings", { ...DEFAULT_CFG }); } // 第一次登入：把網站目前的時段存進後台
   persistLocal(); render();
   setSync("已同步 " + nowHM());
   cleanupTaken().catch(() => {});
+  purgeTrash().catch(() => {});
 }
 // 網站來的預約：自動找到或建立客人資料，把同一位客人的預約都連在一起
 async function linkWebBookings() {
@@ -199,8 +201,8 @@ async function boot() {
     unsubLive = F.fs.onSnapshot(F.fs.collection(F.db, "bookings"), snap => {
       if (first) { first = false; return; }
       const fresh = snap.docs.map(d => ({ ...d.data(), id: d.id }));
-      const newOnes = fresh.filter(b => b.status === "pending" && !DB.bookings.some(x => x.id === b.id));
-      DB.bookings = fresh; persistLocal();
+      const newOnes = fresh.filter(b => b.status === "pending" && !b.deletedAt && !DB.bookings.some(x => x.id === b.id) && !(DB.trash || []).some(x => x.id === b.id));
+      DB.bookings = fresh; splitTrash(); persistLocal();
       if (newOnes.length) linkWebBookings().catch(() => {});
       if (!bkDlg.open && !custDlg.open && !$("#artDlg").open) render();
       if (newOnes.length) toast(`🔔 有 ${newOnes.length} 筆新的網站預約！`);
@@ -253,6 +255,7 @@ function render() {
   if (tab === "stats") renderStats();
   renderArts();
   renderPending();
+  renderTrash();
   renderDayCtl();
   if (tab === "slots") renderSlots();
   renderLineList();
@@ -605,12 +608,65 @@ $("#bkForm").onsubmit = async e => {
   } catch {}
 };
 $("#bkDel").onclick = async () => {
-  if (!editing || !confirm(`確定要刪除「${editing.pet}」${dLabel(editing.date)} ${editing.time} 的預約嗎？\n（如果只是客人取消，建議把狀態改成「已取消」）`)) return;
+  if (!editing || !confirm(`確定要刪除「${editing.pet}」${dLabel(editing.date)} ${editing.time} 的預約嗎？\n\n刪除後會放在「📅 預約」最下面的「🗑 最近刪除」，30 天內都可以救回來。\n（如果只是客人取消，建議把狀態改成「已取消」）`)) return;
   bkDlg.close();
-  for (const ph of photoState.list) { if (mode === "cloud") await F.fs.deleteDoc(F.fs.doc(F.db, "photos", ph.id)).catch(() => {}); }
-  if (mode !== "cloud") ls.del("yura_mgr_photos_" + editing.id);
-  await del("bookings", editing.id); toast("已刪除");
+  await trashBooking(editing);
 };
+
+// ================= 垃圾桶（刪除的預約先保留 30 天）=================
+const TRASH_DAYS = 30;
+function splitTrash() {
+  const seen = new Set(), all = [...DB.bookings, ...(DB.trash || [])].filter(b => !seen.has(b.id) && seen.add(b.id));
+  DB.trash = all.filter(b => b.deletedAt);
+  DB.bookings = all.filter(b => !b.deletedAt);
+}
+async function trashBooking(b) {
+  const prevKey = takenKeyOf(b);
+  const t = { ...b, deletedAt: Date.now(), updatedAt: Date.now() };
+  DB.bookings = DB.bookings.filter(x => x.id !== b.id);
+  DB.trash = [t, ...(DB.trash || []).filter(x => x.id !== b.id)];
+  persistLocal(); render();
+  if (mode === "cloud") {
+    try {
+      await F.fs.setDoc(F.fs.doc(F.db, "bookings", b.id), clean(t));
+      if (prevKey) await syncTaken(prevKey, { ...b, status: "cancelled" });
+      setSync("已同步 " + nowHM());
+    } catch (e) { toast("刪除失敗：" + e.message); loadAll(); return; }
+  }
+  toast(`已刪除「${b.pet}」，可以到最下面的「🗑 最近刪除」救回來`);
+}
+async function restoreBooking(id) {
+  const t = (DB.trash || []).find(x => x.id === id); if (!t) return;
+  const b = { ...t }; delete b.deletedAt;
+  const conflict = DB.bookings.find(x => active(x) && b.status !== "cancelled" && x.date === b.date && x.time === b.time);
+  if (conflict && !confirm(`${dLabel(b.date)} ${b.time} 已經有「${conflict.pet}｜${custName(conflict)}」的預約，還是要救回來嗎？`)) return;
+  DB.trash = DB.trash.filter(x => x.id !== id);
+  try { await put("bookings", b); toast(`已救回「${b.pet}」${dLabel(b.date)} ${b.time} ✨`); }
+  catch { DB.trash.unshift(t); render(); }
+}
+async function purgeTrash() {
+  const old = (DB.trash || []).filter(b => Date.now() - b.deletedAt > TRASH_DAYS * 86400e3);
+  for (const b of old) {
+    DB.trash = DB.trash.filter(x => x.id !== b.id);
+    if (mode === "cloud") {
+      const ph = await F.fs.getDocs(F.fs.query(F.fs.collection(F.db, "photos"), F.fs.where("bookingId", "==", b.id))).catch(() => null);
+      if (ph) for (const d of ph.docs) await F.fs.deleteDoc(d.ref).catch(() => {});
+      await F.fs.deleteDoc(F.fs.doc(F.db, "bookings", b.id)).catch(() => {});
+    } else ls.del("yura_mgr_photos_" + b.id);
+  }
+  if (old.length) persistLocal();
+}
+function renderTrash() {
+  const list = [...(DB.trash || [])].sort((a, b) => b.deletedAt - a.deletedAt);
+  $("#trashCnt").textContent = list.length ? `${list.length} 筆` : "";
+  $("#trashList").innerHTML = list.length ? list.map(b => {
+    const left = Math.max(0, TRASH_DAYS - Math.floor((Date.now() - b.deletedAt) / 86400e3));
+    return `<div class="crow trow"><div class="cn"><b>${esc(b.pet)}｜${esc(custName(b))}</b><div>${esc(dLabel(b.date))} ${esc(b.time)}・${esc(b.service || "")}</div>
+      <small class="muted">刪除於 ${fmtTs(b.deletedAt)}・還會保留 ${left} 天</small></div>
+      <button class="btn small primary" type="button" data-restore="${esc(b.id)}">↩ 救回來</button></div>`;
+  }).join("") : `<div class="empty">沒有刪除的預約</div>`;
+  $("#trashList").querySelectorAll("[data-restore]").forEach(bt => bt.onclick = () => restoreBooking(bt.dataset.restore));
+}
 
 async function quickPayAll(id) {
   const b = DB.bookings.find(x => x.id === id); if (!b) return;

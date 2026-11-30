@@ -278,3 +278,4 @@ input[type=search]{margin-bottom:6px}
 .bubble img{display:block;max-width:220px;max-height:220px;border-radius:10px;cursor:pointer}
 .bubble a{font-size:12px}
 .lrow-pic{width:44px;height:44px;border-radius:50%;object-fit:cover;background:var(--blue-soft)}
+.crow.trow{grid-template-columns:1fr auto;cursor:default}
