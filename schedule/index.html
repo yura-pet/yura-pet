@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#2B3350">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Yura 行程">
+<title>Yura 行程表</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+/* Yura 行程表：獨立頁面，只給 Yura 自己登入看。
+   會「讀」後台的溝通預約和似顏繪完成日，但不會改後台任何東西。
+   自己的行程存在 Firebase 的 plans（只有 Yura 能讀寫）。 */
+:root{color-scheme:light;--bg:#fff;--ink:#1E2136;--navy:#2B3350;--berry:#E04F84;--blossom:#F094BA;--peach:#F7B9A1;--yellow:#FFD43B;--line:#e3e2ec;--soft:#f6f5fa;--mute:#5d6178}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+.hidden{display:none!important}
+button,input,select,textarea{font:inherit;font-size:16px}
+.top{background:var(--navy);color:#fff;padding:18px max(5vw,16px) 16px}
+.top .in{max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px}
+h1{font:700 clamp(30px,5vw,44px)/1.05 "LXGW WenKai TC",serif;letter-spacing:-.02em;margin:0}
+.nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.nav button,.ghost{min-height:44px;min-width:44px;padding:0 14px;border-radius:22px;border:1.5px solid rgba(255,255,255,.45);background:transparent;color:#fff;cursor:pointer}
+.nav button:disabled{opacity:.35}
+.mo{font:700 22px/1 "LXGW WenKai TC",serif;min-width:6.2em;text-align:center;white-space:nowrap}
+.bar{max-width:1240px;margin:0 auto;padding:10px max(5vw,16px) 0;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.sync{font-size:14px;color:var(--mute)}
+.btn{min-height:44px;padding:0 18px;border-radius:12px;border:0;background:var(--berry);color:#fff;font-weight:700;cursor:pointer}
+.btn.line{background:#fff;color:var(--navy);border:1.5px solid var(--navy)}
+.btn.warn{background:#fff;color:#b3261e;border:1.5px solid #b3261e}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.cell:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.notice{max-width:1240px;margin:10px auto 0;padding:12px 16px;border-radius:12px;background:#fff4c2;border:1.5px solid #e6c200;font-size:15px}
+.wrap{max-width:1240px;margin:0 auto;padding:14px max(5vw,16px) 48px;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:28px;align-items:start}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mute);margin:0 0 10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:2px solid var(--navy);border-left:1px solid var(--line)}
+.wd{font-size:14px;font-weight:700;padding:8px 8px 6px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);color:var(--mute)}
+.wd.we{color:var(--berry)}
+.cell{min-height:112px;padding:6px 6px 8px;border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--bg);cursor:pointer;text-align:left;color:inherit;display:flex;flex-direction:column;gap:3px}
+.cell:hover{background:var(--soft)}
+.cell.out{color:var(--mute);background:var(--soft);opacity:.55}
+.cell .n{font:700 17px/1.2 "LXGW WenKai TC",serif;display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%}
+.cell.today .n{background:var(--berry);color:#fff}
+.cell.sel{box-shadow:inset 0 0 0 2.5px var(--navy)}
+.chip{display:block;font-size:13px;line-height:1.35;padding:2px 6px;border-radius:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#1E2136}
+.c-talk{background:var(--berry);color:#fff}
+.c-work{background:var(--blossom)}
+.c-life{background:var(--peach)}
+.c-art{background:var(--yellow)}
+.c-big{background:#fff;color:var(--berry);box-shadow:inset 0 0 0 2px var(--berry);font-weight:700}
+.more{font-size:13px;color:var(--mute);padding-left:4px}
+.dots{display:none;gap:3px;flex-wrap:wrap}
+.dots b{width:8px;height:8px;border-radius:50%}
+aside{display:grid;gap:24px;position:sticky;top:16px}
+.card{border:1px solid var(--line);border-radius:14px;padding:18px 18px 14px;background:var(--bg)}
+h2{font:700 24px/1.2 "LXGW WenKai TC",serif;margin:0 0 8px}
+h3{font:700 15px/1.3 "Noto Sans TC",sans-serif;color:var(--mute);margin:14px 0 2px}
+.ev{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;padding:10px 0;border-top:1px dashed var(--line);width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;color:inherit;cursor:pointer}
+.ev:first-of-type{border-top:0}
+.ev:hover{background:var(--soft)}
+.ev .t{font:700 20px/1.3 "LXGW WenKai TC",serif;white-space:nowrap;min-width:3.2em}
+.ev .w{font-weight:500}
+.ev .w small{display:block;font-weight:400;font-size:14px;color:var(--mute)}
+.tag{display:inline-block;font-size:13px;padding:0 7px;border-radius:6px;margin-right:6px;white-space:nowrap;color:#1E2136}
+.tag.c-talk{color:#fff}
+.up .ev .t{font-size:18px}
+.up .ev .t span{display:block;font:400 13px/1.3 "Noto Sans TC",sans-serif;color:var(--mute)}
+.empty{color:var(--mute);font-size:15px;margin:4px 0 8px}
+.fixed{grid-column:1/-1}
+.addrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.login{min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:var(--navy)}
+.login form{background:#fff;border-radius:18px;padding:28px 22px;width:min(100%,380px);display:grid;gap:12px}
+.login h1{color:var(--navy);font-size:34px}
+input,select,textarea{width:100%;min-height:44px;padding:8px 12px;border:1.5px solid #c9c8d6;border-radius:10px;background:#fff;color:var(--ink)}
+textarea{min-height:70px}
+label{font-size:14px;font-weight:700;color:var(--mute);display:grid;gap:4px}
+.check{display:flex;align-items:center;gap:8px;font-weight:400;color:var(--ink)}
+.check input{width:20px;min-height:20px}
+.err{color:#b3261e;margin:0;min-height:1.4em}
+dialog{border:0;border-radius:16px;padding:0;width:min(94vw,460px)}
+dialog::backdrop{background:rgba(30,33,54,.5)}
+dialog form{padding:20px;display:grid;gap:12px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.wds{display:flex;flex-wrap:wrap;gap:6px}
+.wds label{display:flex;align-items:center;gap:4px;font-weight:400;color:var(--ink);border:1.5px solid #c9c8d6;border-radius:10px;padding:6px 10px;min-height:40px}
+.wds input{width:18px;min-height:18px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.acts .btn.warn{margin-right:auto}
+.ro p{margin:0 0 6px}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}aside{position:static}}
+@media(max-width:600px){.cell{min-height:62px;padding:4px 3px;align-items:center}.cell .n{font-size:15px;width:26px;height:26px}.chip,.more{display:none}.dots{display:flex;justify-content:center}.wd{text-align:center;padding:6px 0}.mo{font-size:19px;min-width:5.6em}.nav button{padding:0 10px}.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+
+<section id="login" class="login hidden">
+  <form id="loginForm">
+    <h1>Yura 行程表</h1>
+    <p style="margin:0;color:var(--mute)">用後台的 Email 和密碼登入</p>
+    <input type="email" id="em" placeholder="Email" autocomplete="username" required>
+    <input type="password" id="pw" placeholder="密碼" autocomplete="current-password" required>
+    <label class="check"><input type="checkbox" id="remember" checked> 在這台裝置記住我</label>
+    <button class="btn" type="submit">登入</button>
+    <p class="err" id="loginErr"></p>
+  </form>
+</section>
+
+<div id="app" class="hidden">
+  <header class="top"><div class="in">
+    <h1>Yura 的行程表</h1>
+    <div class="nav">
+      <button id="prev" aria-label="上個月">‹</button>
+      <div class="mo" id="mo" aria-live="polite"></div>
+      <button id="next" aria-label="下個月">›</button>
+      <button id="tdy">今天</button>
+    </div>
+  </div></header>
+  <div class="bar">
+    <span class="sync" id="sync">讀取中…</span>
+    <span style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn" id="addBtn">＋ 新增行程</button>
+      <button class="btn line" id="logout">登出</button>
+    </span>
+  </div>
+  <div id="notice" class="notice hidden"></div>
+  <main class="wrap">
+    <section>
+      <div class="legend">
+        <span><i style="background:var(--berry)"></i>溝通預約（從後台讀）</span>
+        <span><i style="background:var(--blossom)"></i>工作・發文</span>
+        <span><i style="background:var(--yellow)"></i>畫畫</span>
+        <span><i style="background:var(--peach)"></i>生活</span>
+        <span><i style="box-shadow:inset 0 0 0 2px var(--berry)"></i>大日子</span>
+      </div>
+      <div class="grid" id="grid"></div>
+    </section>
+    <aside>
+      <div class="card" id="day"></div>
+      <div class="card up"><h2>接下來</h2><div id="up"></div></div>
+    </aside>
+    <div class="card fixed">
+      <h2>固定要做的事</h2>
+      <p class="empty" style="margin:0 0 6px">每天或每週固定的事。點一項可以修改。時間寫「這天內」代表沒有固定幾點，那天做完就好。</p>
+      <div id="fixed"></div>
+      <div class="addrow"><button class="btn line" id="addFixed">＋ 新增固定的事</button></div>
+    </div>
+  </main>
+</div>
+
+<dialog id="dlg"><form id="f" method="dialog">
+  <h2 id="dlgT">新增行程</h2>
+  <label>要做什麼<input id="fTitle" required maxlength="80" placeholder="例如：去貓舍做志工"></label>
+  <div class="two">
+    <label id="fDateL">日期<input type="date" id="fDate" required></label>
+    <label>時間<input id="fTime" maxlength="12" placeholder="14:30（不固定就空白）"></label>
+  </div>
+  <label>類別<select id="fKind">
+    <option value="life">生活</option><option value="work">工作・發文</option><option value="art">畫畫</option><option value="big">大日子</option>
+  </select></label>
+  <label>備註<textarea id="fNote" maxlength="300" placeholder="例如：帶橘貓 suchan 一起去"></textarea></label>
+  <label>重複<select id="fRep"><option value="">不重複</option><option value="daily">每天</option><option value="weekly">每週固定幾天</option></select></label>
+  <div class="wds hidden" id="fWds"></div>
+  <label id="fUntilL" class="hidden">到哪一天為止（不填就一直重複）<input type="date" id="fUntil"></label>
+  <div class="acts">
+    <button type="button" class="btn warn hidden" id="fDel">刪除</button>
+    <button type="button" class="btn line" id="fCancel">取消</button>
+    <button type="submit" class="btn" id="fSave">儲存</button>
+  </div>
+</form></dialog>
+
+<dialog id="ro"><form method="dialog" class="ro">
+  <h2 id="roT"></h2>
+  <div id="roB"></div>
+  <p style="color:var(--mute);font-size:14px">這是後台的資料，要修改請到後台。</p>
+  <div class="acts"><a class="btn line" href="../manager/" style="display:inline-grid;place-items:center;text-decoration:none">打開後台</a><button class="btn">關閉</button></div>
+</form></dialog>
+
+<script type="module">
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pad = n => String(n).padStart(2, "0");
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parse = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const WD = ["日", "一", "二", "三", "四", "五", "六"];
+const KIND = { talk: ["c-talk", "溝通"], work: ["c-work", "工作"], life: ["c-life", "生活"], art: ["c-art", "畫畫"], big: ["c-big", "大日子"] };
+const uid = () => (crypto.randomUUID ? crypto.randomUUID().replace(/-/g, "") : Date.now().toString(36) + Math.random().toString(36).slice(2)).slice(0, 20);
+const nowHM = () => { const d = new Date(); return pad(d.getHours()) + ":" + pad(d.getMinutes()); };
+const TODAY = ymd(new Date());
+const DEMO = /[?&]demo=1/.test(location.search) && /^(localhost|127\.0\.0\.1|)$/.test(location.hostname);
+
+// 第一次使用時可以一鍵匯入（Claude 先整理好的行程）
+const SEED = [
+  ["2026-12-01", "起床後", "work", "發 9 則限動（Luna 十天活動）", "照限動排程頁的順序，起床後發第 1 則", "daily", [], "2026-12-10"],
+  ["2026-12-03", "", "work", "限動可以放測算連結", "soul.lunapet.co 的測算，只開到 12/5", "daily", [], "2026-12-05"],
+  ["2026-12-04", "", "work", "把神獸 Reel 傳到群組給老師看", ""],
+  ["2026-12-05", "", "art", "畫太子（電繪）・開始畫", "最優先！電繪細節多，要畫比較久"],
+  ["2026-12-06", "11:00", "life", "去看黑貓烏冬", "只是去看看"],
+  ["2026-12-06", "", "art", "畫太子（電繪）・繼續畫", "看完烏冬回來再畫"],
+  ["2026-12-06", "", "work", "發神獸 Reel", ""],
+  ["2026-12-07", "11:00", "life", "去找狗狗亮亮吃飯", "帶橘貓 suchan 一起去"],
+  ["2026-12-07", "", "art", "太子還沒畫完的話，今天補", "下午畫"],
+  ["2026-12-08", "", "art", "太子最後期限，一定要畫完", ""],
+  ["2026-12-09", "", "art", "畫試演會第 1 張（手繪）", "暫定，等活動日期再調。一天只畫一張"],
+  ["2026-12-10", "", "art", "畫試演會第 2 張（手繪）", "暫定，等活動日期再調。一天只畫一張"],
+  ["2026-12-11", "09:00", "life", "去貓舍做志工", ""],
+  ["2026-12-11", "14:30", "big", "文定行程語音", "跟爸爸媽媽、婚禮文定的人一起排文定的行程"],
+  ["2026-12-11", "20:00", "work", "Luna 老師說明會", "連結 live.lunapet.co/s/s050"],
+  ["2026-12-12", "20:30", "work", "Luna 老師問道三日・第 1 天", ""],
+  ["2026-12-13", "20:30", "work", "Luna 老師問道三日・第 2 天", ""],
+  ["2026-12-14", "20:30", "work", "Luna 老師問道三日・第 3 天", ""],
+  ["2027-01-22", "", "big", "結婚前一天，準備", ""],
+  ["2027-01-23", "", "big", "結婚", ""],
+  ["2026-12-04", "拍片", "work", "拍 Reels", "", "weekly", [2, 4, 6]],
+  ["2026-12-04", "發片", "work", "發 1 支自己的影片", "", "daily", []],
+  ["2026-12-04", "發片", "work", "發 1 支訪綱影片", "", "daily", []]
+].map(([date, time, kind, title, note, repeat = "", wd = [], until = ""]) => ({ id: uid(), date, time, kind, title, note, repeat, wd, until }));
+
+let F = null, PLANS = [], BOOKINGS = [], ARTS = [], plansOk = true;
+let view = new Date(); view.setDate(1);
+let sel = TODAY, editing = null;
+
+async function firebase() {
+  if (F) return F;
+  const { CONFIG } = await import("../assets/js/config.js?v=" + Date.now().toString(36).slice(0, 6));
+  const V = "https://www.gstatic.com/firebasejs/10.12.2/";
+  const [app, fs, auth] = await Promise.all([import(V + "firebase-app.js"), import(V + "firebase-firestore.js"), import(V + "firebase-auth.js")]);
+  const a = app.getApps().length ? app.getApp() : app.initializeApp(CONFIG.firebase);
+  F = { fs, db: fs.getFirestore(a), auth, au: auth.getAuth(a) };
+  return F;
+}
+const setSync = t => $("#sync").textContent = t;
+const notice = h => { const n = $("#notice"); n.innerHTML = h; n.classList.toggle("hidden", !h); };
+
+// ===== 讀資料：後台的預約和似顏繪只讀，不寫 =====
+async function loadAll() {
+  if (DEMO) { render(); return; }
+  setSync("讀取中…");
+  const { fs, db } = F;
+  const [b, a] = await Promise.all([fs.getDocs(fs.collection(db, "bookings")), fs.getDocs(fs.collection(db, "arts")).catch(() => null)]);
+  BOOKINGS = b.docs.map(d => ({ ...d.data(), id: d.id }));
+  ARTS = a ? a.docs.map(d => ({ ...d.data(), id: d.id })) : [];
+  try { PLANS = (await fs.getDocs(fs.collection(db, "plans"))).docs.map(d => ({ ...d.data(), id: d.id })); plansOk = true; }
+  catch (e) { plansOk = false; PLANS = []; }
+  render();
+  setSync("已同步 " + nowHM());
+}
+const bookingsOn = day => BOOKINGS.filter(b => !b.deletedAt && b.date === day && ["booked", "pending", "done"].includes(b.status || "booked"))
+  .map(b => ({ src: "bk", b, time: b.time || "", kind: "talk", title: "溝通" + (b.customerName ? "・" + b.customerName : ""),
+    note: [b.pet, b.service, b.method, b.status === "pending" ? "待確認" : ""].filter(Boolean).join("・") }));
+const artsOn = day => ARTS.filter(a => a.due === day && a.status !== "shipped")
+  .map(a => ({ src: "art", a, time: "", kind: "art", title: "似顏繪完成日" + (a.customerName ? "・" + a.customerName : ""), note: a.pet || "" }));
+const onceOn = day => PLANS.filter(p => !p.repeat && p.date === day).map(p => ({ src: "plan", p, time: p.time || "", kind: p.kind, title: p.title, note: p.note }));
+const fixedOn = day => { const w = parse(day).getDay(); return PLANS.filter(p => p.repeat && day >= p.date && (!p.until || day <= p.until) && (p.repeat === "daily" || (p.wd || []).includes(w))); };
+const tkey = t => /^\d{1,2}:\d{2}$/.test(t) ? "1" + t.padStart(5, "0") : "0" + t;
+const itemsOn = day => [...bookingsOn(day), ...artsOn(day), ...onceOn(day)].sort((x, y) => tkey(x.time).localeCompare(tkey(y.time)));
+const lead = t => t ? esc(t) : "這天內";
+
+function render() {
+  const y = view.getFullYear(), m = view.getMonth();
+  $("#mo").textContent = `${y} 年 ${m + 1} 月`;
+  const first = new Date(y, m, 1).getDay(), weeks = Math.ceil((first + new Date(y, m + 1, 0).getDate()) / 7);
+  let h = WD.map((w, i) => `<div class="wd${i === 0 || i === 6 ? " we" : ""}">${w}</div>`).join("");
+  for (let i = 0; i < weeks * 7; i++) {
+    const d = new Date(y, m, 1 - first + i), k = ymd(d), ev = itemsOn(k);
+    const cls = ["cell"]; if (d.getMonth() !== m) cls.push("out"); if (k === TODAY) cls.push("today"); if (k === sel) cls.push("sel");
+    h += `<button class="${cls.join(" ")}" data-d="${k}" aria-label="${d.getMonth() + 1}月${d.getDate()}日，${ev.length} 項"><span class="n">${d.getDate()}</span>` +
+      ev.slice(0, 3).map(e => `<span class="chip ${KIND[e.kind][0]}">${/^\d/.test(e.time) ? esc(e.time) + " " : ""}${esc(e.title)}</span>`).join("") +
+      (ev.length > 3 ? `<span class="more">還有 ${ev.length - 3} 項</span>` : "") +
+      `<span class="dots">${ev.slice(0, 4).map(e => `<b class="${KIND[e.kind][0]}"></b>`).join("")}</span></button>`;
+  }
+  $("#grid").innerHTML = h;
+  renderDay(); renderUp(); renderFixed();
+  notice(plansOk ? "" : "⚠️ 你自己的行程還讀不到：請先到 Firebase 主控台貼上「plans」那一行規則（看說明），貼好後重新整理。後台的溝通預約照常顯示。");
+}
+let ITEMS = {};
+function row(e, l, key) {
+  ITEMS[key] = e;
+  return `<button class="ev" data-k="${key}"><span class="t">${l}</span><span class="w"><span class="tag ${KIND[e.kind][0]}">${KIND[e.kind][1]}</span>${esc(e.title)}${e.note ? `<small>${esc(e.note)}</small>` : ""}</span></button>`;
+}
+const fixedRow = (p, key) => row({ src: "plan", p, kind: p.kind, title: p.title,
+  note: [p.repeat === "daily" ? "每天" : "每週" + (p.wd || []).map(i => WD[i]).join("、"), p.until ? `到 ${parse(p.until).getMonth() + 1}/${parse(p.until).getDate()}` : "", p.note].filter(Boolean).join("・") }, p.time || "這天內", key);
+function renderDay() {
+  ITEMS = {};
+  const d = parse(sel), ev = itemsOn(sel), fx = fixedOn(sel);
+  let h = `<h2>${d.getMonth() + 1} 月 ${d.getDate()} 日（${WD[d.getDay()]}）${sel === TODAY ? "・今天" : ""}</h2><h3>這天的行程</h3>`;
+  h += ev.length ? ev.map((e, i) => row(e, lead(e.time), "d" + i)).join("") : `<p class="empty">這天沒有另外排的行程。</p>`;
+  if (fx.length) h += `<h3>固定要做</h3>` + fx.map((p, i) => fixedRow(p, "x" + i)).join("");
+  h += `<div class="addrow"><button class="btn line" id="addHere">＋ 這天新增行程</button></div>`;
+  $("#day").innerHTML = h;
+  $("#addHere").onclick = () => openEdit(null, sel);
+}
+function renderUp() {
+  const days = [...new Set([...BOOKINGS.map(b => b.date), ...ARTS.map(a => a.due), ...PLANS.filter(p => !p.repeat).map(p => p.date)].filter(x => x && x >= TODAY))].sort();
+  const list = []; for (const k of days) { for (const e of itemsOn(k)) list.push([k, e]); if (list.length >= 10) break; }
+  $("#up").innerHTML = list.length ? list.slice(0, 10).map(([k, e], i) => { const d = parse(k); return row(e, `${d.getMonth() + 1}/${d.getDate()}<span>週${WD[d.getDay()]}${e.time ? " " + esc(e.time) : ""}</span>`, "u" + i); }).join("") : `<p class="empty">接下來沒有行程。</p>`;
+}
+function renderFixed() {
+  const fx = PLANS.filter(p => p.repeat && (!p.until || p.until >= TODAY));
+  $("#fixed").innerHTML = fx.length ? fx.map((p, i) => fixedRow(p, "f" + i)).join("") :
+    (plansOk && !PLANS.length ? `<p class="empty">還沒有行程。</p><button class="btn" id="seed">匯入 Claude 整理好的行程</button>` : `<p class="empty">還沒有固定的事。</p>`);
+  const s = $("#seed"); if (s) s.onclick = seed;
+}
+
+// ===== 點一項 =====
+document.addEventListener("click", e => {
+  const c = e.target.closest(".cell");
+  if (c) { sel = c.dataset.d; const d = parse(sel); if (d.getMonth() !== view.getMonth()) view = new Date(d.getFullYear(), d.getMonth(), 1); render(); return; }
+  const r = e.target.closest(".ev"); if (!r) return;
+  const it = ITEMS[r.dataset.k]; if (!it) return;
+  if (it.src === "plan") return openEdit(it.p);
+  const b = it.b, a = it.a;
+  $("#roT").textContent = it.title;
+  $("#roB").innerHTML = b ? [["日期", b.date], ["時間", b.time], ["寵物", b.pet], ["項目", b.service], ["方式", [b.channel, b.method].filter(Boolean).join("・")], ["狀態", { pending: "待確認", booked: "已預約", done: "已完成" }[b.status] || ""]]
+      .filter(x => x[1]).map(x => `<p><b>${x[0]}：</b>${esc(x[1])}</p>`).join("")
+    : [["完成日", a.due], ["寵物", a.pet]].filter(x => x[1]).map(x => `<p><b>${x[0]}：</b>${esc(x[1])}</p>`).join("");
+  $("#ro").showModal();
+});
+
+// ===== 新增／修改自己的行程 =====
+$("#fWds").innerHTML = WD.map((w, i) => `<label><input type="checkbox" value="${i}">週${w}</label>`).join("");
+const syncRep = () => { const r = $("#fRep").value; $("#fWds").classList.toggle("hidden", r !== "weekly"); $("#fUntilL").classList.toggle("hidden", !r); $("#fDateL").firstChild.textContent = r ? "從哪一天開始" : "日期"; };
+$("#fRep").onchange = syncRep;
+function openEdit(p, day, rep) {
+  if (!plansOk && !DEMO) { alertBox(); return; }
+  editing = p || null;
+  $("#dlgT").textContent = p ? "修改行程" : "新增行程";
+  $("#fTitle").value = p?.title || ""; $("#fDate").value = p?.date || day || TODAY; $("#fTime").value = p?.time || "";
+  $("#fKind").value = p?.kind || "life"; $("#fNote").value = p?.note || ""; $("#fRep").value = p?.repeat || rep || ""; $("#fUntil").value = p?.until || "";
+  $("#fWds").querySelectorAll("input").forEach(x => x.checked = (p?.wd || []).includes(+x.value));
+  $("#fDel").classList.toggle("hidden", !p); syncRep(); $("#dlg").showModal();
+}
+function alertBox() { notice("⚠️ 還不能存自己的行程：請先到 Firebase 主控台貼上「plans」那一行規則，貼好後重新整理。"); window.scrollTo(0, 0); }
+$("#fCancel").onclick = () => $("#dlg").close();
+$("#f").onsubmit = async e => {
+  e.preventDefault();
+  const rep = $("#fRep").value, wd = [...$("#fWds").querySelectorAll("input:checked")].map(x => +x.value);
+  if (rep === "weekly" && !wd.length) { $("#fRep").focus(); return; }
+  const p = { id: editing?.id || uid(), title: $("#fTitle").value.trim(), date: $("#fDate").value, time: $("#fTime").value.trim(), kind: $("#fKind").value,
+    note: $("#fNote").value.trim(), repeat: rep, wd: rep === "weekly" ? wd : [], until: rep ? $("#fUntil").value : "", updatedAt: Date.now(), createdAt: editing?.createdAt || Date.now() };
+  if (!p.title || !p.date) return;
+  await savePlan(p); $("#dlg").close();
+};
+$("#fDel").onclick = async () => {
+  if (!editing) return;
+  $("#fDel").textContent = $("#fDel").dataset.sure ? "刪除" : "確定刪除？";
+  if (!$("#fDel").dataset.sure) { $("#fDel").dataset.sure = "1"; return; }
+  delete $("#fDel").dataset.sure; $("#fDel").textContent = "刪除";
+  if (!DEMO) await F.fs.deleteDoc(F.fs.doc(F.db, "plans", editing.id));
+  PLANS = PLANS.filter(x => x.id !== editing.id); $("#dlg").close(); render();
+};
+$("#dlg").addEventListener("close", () => { delete $("#fDel").dataset.sure; $("#fDel").textContent = "刪除"; });
+async function savePlan(p) {
+  if (!DEMO) await F.fs.setDoc(F.fs.doc(F.db, "plans", p.id), p);
+  PLANS = [...PLANS.filter(x => x.id !== p.id), p]; render(); setSync("已儲存 " + nowHM());
+}
+async function seed() {
+  $("#seed").disabled = true; $("#seed").textContent = "匯入中…";
+  if (!DEMO) { const b = F.fs.writeBatch(F.db); SEED.forEach(p => b.set(F.fs.doc(F.db, "plans", p.id), { ...p, createdAt: Date.now(), updatedAt: Date.now() })); await b.commit(); }
+  PLANS = SEED.slice(); render();
+}
+
+// ===== 換月份 =====
+const go = n => { view = new Date(view.getFullYear(), view.getMonth() + n, 1); render(); };
+$("#prev").onclick = () => go(-1); $("#next").onclick = () => go(1);
+$("#tdy").onclick = () => { view = new Date(); view.setDate(1); sel = TODAY; render(); };
+$("#addBtn").onclick = () => openEdit(null, sel);
+$("#addFixed").onclick = () => openEdit(null, TODAY, "daily");
+
+// ===== 登入 =====
+function showApp() { $("#login").classList.add("hidden"); $("#app").classList.remove("hidden"); }
+function showLogin(msg) { $("#app").classList.add("hidden"); $("#login").classList.remove("hidden"); $("#loginErr").textContent = msg || ""; }
+$("#loginForm").onsubmit = async e => {
+  e.preventDefault(); $("#loginErr").textContent = "登入中…";
+  try {
+    await firebase();
+    await F.auth.setPersistence(F.au, $("#remember").checked ? F.auth.browserLocalPersistence : F.auth.browserSessionPersistence);
+    await F.auth.signInWithEmailAndPassword(F.au, $("#em").value.trim(), $("#pw").value);
+  } catch (err) { $("#loginErr").textContent = /invalid|wrong|not-found|credential/.test(err.code || "") ? "Email 或密碼不對，請再試一次" : "登入失敗：" + (err.code || err.message); }
+};
+$("#logout").onclick = async () => { if (F) await F.auth.signOut(F.au); location.reload(); };
+
+if (DEMO) {
+  PLANS = SEED.slice();
+  BOOKINGS = [{ id: "x1", date: "2026-12-07", time: "19:00", status: "booked", customerName: "範例客人", pet: "範例貓", service: "一般溝通｜單寵", method: "語音" }];
+  showApp(); setSync("示範畫面（假資料）"); render();
+} else {
+  try {
+    await firebase();
+    F.auth.onAuthStateChanged(F.au, async user => {
+      if (!user) return showLogin("");
+      showApp();
+      try { await loadAll(); }
+      catch (e) { setSync("⚠️ 無法同步"); notice(e.code === "permission-denied" ? "這個帳號沒有權限，請用後台的帳號登入。" : "讀取失敗：" + esc(e.message)); render(); }
+      // 後台有新預約或改時間，這裡自動更新
+      F.fs.onSnapshot(F.fs.collection(F.db, "bookings"), s => { BOOKINGS = s.docs.map(d => ({ ...d.data(), id: d.id })); render(); setSync("已同步 " + nowHM()); }, () => {});
+    });
+  } catch (e) { showLogin("連不上資料庫，請檢查網路後重新整理。"); }
+}
+</script>
+</body>
+</html>
