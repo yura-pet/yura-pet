@@ -12,6 +12,13 @@
  * 新預約通知（有人在網站預約、填匯款資料，就傳 LINE 給你）：
  *   1. 指令碼屬性再加一個 ADMIN_USER_ID = LINE Developers → Basic settings 最下面的「Your user ID」
  *   2. 執行一次 notifySetup 函式，允許權限 → 你的 LINE 會收到「設定完成」
+ *
+ * 改用 Lark 通知（新預約、預約前提醒、每天早上的行程＋待辦）：
+ *   1. 指令碼屬性加 LARK_WEBHOOK = Lark 群組「自訂機器人」的 Webhook 網址
+ *   2. 執行一次 larkSetup 函式 → Lark 會收到「設定完成」
+ *   可以調整（不填就用預設）：REMIND_MIN = 預約前幾分鐘提醒（預設 30）
+ *                              BRIEF_TIME = 早上幾點傳行程（預設 08:00）
+ *                              ALSO_LINE  = yes 的話 LINE 也照樣通知
  */
 var PROJECT = 'yura-booking';
 var FS = 'https://firestore.googleapis.com/v1/projects/' + PROJECT + '/databases/(default)/documents/';
@@ -138,8 +145,14 @@ function notifySetup() {
   Logger.log('✅ 設定完成！你的 LINE 應該收到一則訊息了');
 }
 
-// 每分鐘自動執行
-function checkNew() { checkNew_(false); }
+// 每分鐘自動執行：新預約、預約前提醒、早安行程
+function checkNew() {
+  checkNew_(false);
+  if (prop('LARK_WEBHOOK')) {
+    try { remind_(); } catch (e) { console.error(e); }
+    try { maybeBrief_(); } catch (e) { console.error(e); }
+  }
+}
 
 function checkNew_(silent) {
   var lock = LockService.getScriptLock();
@@ -148,14 +161,14 @@ function checkNew_(silent) {
     var since = Date.now() - 3 * 86400000;
     fsRecent_('bookings', since).forEach(function (b) {
       if (!b.web || b.notifiedAt) return;
-      if (!silent) pushToMe_(['🔔 有新的網站預約！', '',
+      if (!silent) notify_(['🔔 有新的網站預約！', '',
         '毛孩：' + (b.pet || ''), '項目：' + (b.service || ''), '時間：' + (b.date || '') + ' ' + (b.time || ''),
         '方式：' + (b.method || ''), 'Email：' + (b.contact || ''), '', '到後台確認 👉 ' + MANAGER_URL].join('\n'));
       fsUpdate('bookings/' + b._id, { notifiedAt: Date.now() });
     });
     fsRecent_('payments', since).forEach(function (p) {
       if (p.notifiedAt) return;
-      if (!silent) pushToMe_(['💰 客人說已經匯款了', '',
+      if (!silent) notify_(['💰 客人說已經匯款了', '',
         '匯款人：' + (p.payer || ''), '帳號後五碼：' + (p.last5 || ''), '金額：NT$' + Number(p.amount || 0).toLocaleString('en-US'),
         '', '對帳後到後台按「付清」👉 ' + MANAGER_URL].join('\n'));
       fsUpdate('payments/' + p._id, { notifiedAt: Date.now() });
@@ -193,7 +206,127 @@ function fromFields_(f) {
     else if ('integerValue' in v) o[k] = Number(v.integerValue);
     else if ('doubleValue' in v) o[k] = v.doubleValue;
     else if ('booleanValue' in v) o[k] = v.booleanValue;
+    else if ('mapValue' in v) o[k] = fromFields_(v.mapValue.fields || {});
+    else if ('arrayValue' in v) o[k] = (v.arrayValue.values || []).map(function (x) { return fromFields_({ v: x }).v; });
     else o[k] = null;
   });
   return o;
 }
+
+// ================= Lark 通知 =================
+// 有設定 LARK_WEBHOOK：傳到 Lark（ALSO_LINE=yes 才另外傳 LINE）；沒有：照舊傳 LINE
+function notify_(text) {
+  if (prop('LARK_WEBHOOK')) {
+    postLark_(text);
+    if (prop('ALSO_LINE') === 'yes' && prop('ADMIN_USER_ID')) pushToMe_(text);
+  } else if (prop('ADMIN_USER_ID')) pushToMe_(text);
+}
+function postLark_(text) {
+  var r = UrlFetchApp.fetch(prop('LARK_WEBHOOK'), {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    payload: JSON.stringify({ msg_type: 'text', content: { text: '【Yura】' + String(text).slice(0, 4000) } })
+  });
+  var body = {}; try { body = JSON.parse(r.getContentText()); } catch (e) {}
+  if (r.getResponseCode() >= 300 || (body.code && body.code !== 0)) throw new Error('Lark ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 300));
+}
+
+// 第一次執行：傳一則測試訊息到 Lark，並確認每分鐘的檢查有在跑
+function larkSetup() {
+  if (!prop('LARK_WEBHOOK')) throw new Error('還沒設定指令碼屬性 LARK_WEBHOOK（Lark 自訂機器人的 Webhook 網址）');
+  checkNew_(true); // 之前的預約不要再通知一次
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'checkNew') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('checkNew').timeBased().everyMinutes(1).create();
+  postLark_(['✅ Lark 通知設定完成！', '',
+    '🔔 有人在網站預約、填匯款資料，會馬上通知你',
+    '⏰ 每場預約開始前 ' + remindMin_() + ' 分鐘提醒你',
+    '☀️ 每天早上 ' + briefTime_() + ' 傳今天的行程和待辦事項'].join('\n'));
+  Logger.log('✅ 設定完成！Lark 應該收到一則訊息了');
+}
+// 想立刻看看早安行程長什麼樣子，可以執行這個
+function larkBriefNow() { postLark_(briefText_()); }
+
+function remindMin_() { var n = parseInt(prop('REMIND_MIN'), 10); return n > 0 && n <= 180 ? n : 30; }
+function briefTime_() { var t = prop('BRIEF_TIME'); return /^\d{2}:\d{2}$/.test(t) ? t : '08:00'; }
+function twNow_() { var d = new Date(); return { date: Utilities.formatDate(d, 'Asia/Taipei', 'yyyy-MM-dd'), hm: Utilities.formatDate(d, 'Asia/Taipei', 'HH:mm'), ms: d.getTime() }; }
+function slotMs_(date, time) { return new Date(date + 'T' + time + ':00+08:00').getTime(); }
+var WD_ = ['日', '一', '二', '三', '四', '五', '六'];
+function dLabel_(date) { var p = date.split('-'); return (+p[1]) + '/' + (+p[2]) + '（' + WD_[new Date(date + 'T12:00:00+08:00').getUTCDay()] + '）'; }
+function svcShort_(s) { s = String(s || ''); return s.split('｜').pop().replace(/（[^）]*）/g, '').trim() || s; }
+var LIVE_ = { booked: 1, pending: 1 };
+
+// ⏰ 預約前提醒
+function remind_() {
+  var now = twNow_(), win = remindMin_() * 60000;
+  fsWhereEq_('bookings', 'date', now.date).forEach(function (b) {
+    if (b.deletedAt || !LIVE_[b.status] || !/^\d{2}:\d{2}$/.test(b.time || '')) return;
+    var left = slotMs_(b.date, b.time) - now.ms, key = b.date + ' ' + b.time;
+    if (left <= 0 || left > win || b.remindedFor === key) return;
+    notify_(['⏰ ' + Math.ceil(left / 60000) + ' 分鐘後有預約', '',
+      b.time + '　' + (b.pet || '') + '｜' + (b.customerName || ''),
+      svcShort_(b.service) + (b.method ? '・' + b.method : '') + (b.status === 'pending' ? '（還沒確認）' : ''),
+      '', '後台 👉 ' + MANAGER_URL].join('\n'));
+    fsUpdate('bookings/' + b._id, { remindedFor: key });
+  });
+}
+
+// ☀️ 每天早上的行程＋待辦
+function maybeBrief_() {
+  var now = twNow_(), sp = PropertiesService.getScriptProperties();
+  if (now.hm < briefTime_() || sp.getProperty('LAST_BRIEF') === now.date) return;
+  sp.setProperty('LAST_BRIEF', now.date);
+  postLark_(briefText_());
+}
+function briefText_() {
+  var now = twNow_(), all = fsAll_('bookings').filter(function (b) { return !b.deletedAt; });
+  var today = all.filter(function (b) { return b.date === now.date && LIVE_[b.status]; })
+    .sort(function (a, b) { return String(a.time).localeCompare(String(b.time)); });
+  var out = ['☀️ 早安！今天 ' + dLabel_(now.date) + '的行程', ''];
+  if (today.length) {
+    out.push('🗓 今天的預約（' + today.length + '）');
+    today.forEach(function (b) {
+      out.push('・' + b.time + '　' + (b.pet || '') + '｜' + (b.customerName || '') + '｜' + svcShort_(b.service) + (b.method ? '・' + b.method : '') + (b.status === 'pending' ? '（還沒確認）' : ''));
+    });
+  } else out.push('🗓 今天沒有預約，好好休息 🌿');
+
+  var todo = [];
+  var pending = all.filter(function (b) { return b.status === 'pending'; });
+  if (pending.length) todo.push('🔔 待確認的網站預約：' + pending.length + ' 筆');
+  var pays = fsAll_('payments').filter(function (p) {
+    var b = all.filter(function (x) { return x._id === p._id; })[0];
+    return b && !b.balancePaid && b.status !== 'cancelled';
+  });
+  if (pays.length) todo.push('💰 客人說已匯款、等你對帳：' + pays.length + ' 筆');
+  var unpaid = all.filter(function (b) { return (b.status === 'booked' || b.status === 'done') && Number(b.total) > 0 && !b.balancePaid; });
+  if (unpaid.length) todo.push('💸 還沒收齊款項：' + unpaid.length + ' 筆');
+  var since = Utilities.formatDate(new Date(now.ms - 14 * 86400000), 'Asia/Taipei', 'yyyy-MM-dd');
+  var recTodo = all.filter(function (b) {
+    return (b.status === 'booked' || b.status === 'done') && b.date >= since && (b.date < now.date || (b.date === now.date && b.status === 'done')) && !b.record;
+  });
+  if (recTodo.length) todo.push('📝 溝通紀錄待整理：' + recTodo.length + ' 筆');
+  var arts = fsAll_('arts').filter(function (a) { return a.status && a.status !== 'shipped'; });
+  if (arts.length) {
+    var due = arts.filter(function (a) { return a.due; }).sort(function (a, b) { return String(a.due).localeCompare(String(b.due)); })[0];
+    todo.push('🎨 似顏繪進行中：' + arts.length + ' 筆' + (due ? '（最近交件：' + dLabel_(due.due) + ' ' + (due.pet || '') + '）' : ''));
+  }
+  out.push('', '✅ 待辦事項');
+  if (todo.length) todo.forEach(function (t) { out.push('・' + t); }); else out.push('・都處理好了 👍');
+  out.push('', '後台 👉 ' + MANAGER_URL);
+  return out.join('\n');
+}
+
+// ---- Firestore 讀取 ----
+function fsRun_(query) {
+  var r = UrlFetchApp.fetch(FS.replace(/\/$/, '') + ':runQuery', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'x-goog-user-project': PROJECT },
+    payload: JSON.stringify({ structuredQuery: query })
+  });
+  if (r.getResponseCode() >= 300) throw new Error('Firestore ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 300));
+  return JSON.parse(r.getContentText()).filter(function (x) { return x.document; }).map(function (x) {
+    var o = fromFields_(x.document.fields || {}); o._id = x.document.name.split('/').pop(); return o;
+  });
+}
+function fsWhereEq_(col, field, val) {
+  return fsRun_({ from: [{ collectionId: col }], where: { fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: { stringValue: val } } } });
+}
+function fsAll_(col) { return fsRun_({ from: [{ collectionId: col }], limit: 2000 }); }
