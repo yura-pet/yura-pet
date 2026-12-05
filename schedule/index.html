@@ -319,7 +319,7 @@ body{font-family:ui-rounded,"SF Pro Rounded","Yuanti TC","Arial Rounded MT Bold"
     <option value="life">生活</option><option value="work">工作・發文</option><option value="art">畫畫</option><option value="big">大日子</option>
   </select></label>
   <label>備註<textarea id="fNote" maxlength="300" placeholder="例如：帶橘貓 suchan 一起去"></textarea></label>
-  <label>重複<select id="fRep"><option value="">不重複</option><option value="daily">每天</option><option value="weekly">每週固定幾天</option><option value="monthly">每月（同一天）</option></select></label>
+  <label>重複<select id="fRep"><option value="">不重複</option><option value="range">連續幾天（從哪天到哪天）</option><option value="daily">每天</option><option value="weekly">每週固定幾天</option><option value="monthly">每月（同一天）</option></select></label>
   <div class="wds hidden" id="fWds"></div>
   <label id="fUntilL" class="hidden">到哪一天為止（不填就一直重複）<input type="date" id="fUntil"></label>
   <div class="delopt hidden" id="delOpt">
@@ -450,7 +450,7 @@ const occurs = (p, day) => {
   if (!p.date) return false;
   if (!p.repeat) return p.date === day;
   if (day < p.date || (p.until && day > p.until) || (p.skip || {})[day]) return false;
-  if (p.repeat === "daily") return true;
+  if (p.repeat === "daily" || p.repeat === "range") return true;
   if (p.repeat === "weekly") return (p.wd || []).map(Number).includes(parse(day).getDay());
   if (p.repeat === "monthly") return parse(day).getDate() === parse(p.date).getDate();
   return false;
@@ -461,13 +461,16 @@ const bookingsOn = day => BOOKINGS.filter(b => !b.deletedAt && b.date === day &&
     note: [b.pet, b.service, b.method, b.status === "pending" ? "待確認" : ""].filter(Boolean).join("・") }));
 const artsOn = day => ARTS.filter(a => a.due === day && a.status !== "shipped")
   .map(a => ({ src: "art", a, time: "", kind: "art", title: "似顏繪完成日" + (a.customerName ? "・" + a.customerName : ""), note: a.pet || "" }));
-const planItem = (p, day) => ({ src: "plan", p, day, time: p.time || "", kind: KIND[p.kind] ? p.kind : "life", title: p.title, note: p.note, todo: !!p.todo, done: isDone(p, day) });
+const planItem = (p, day) => ({ src: "plan", p, day, time: p.time || "", kind: KIND[p.kind] ? p.kind : "life", title: p.title, note: p.repeat === "range" ? [rangeText(p, day), p.note].filter(Boolean).join("・") : p.note, todo: !!p.todo, done: isDone(p, day) });
+const md = k => `${parse(k).getMonth() + 1}/${parse(k).getDate()}`;
+// 連續幾天：例如 12/9～12/11・第 2 天（共 3 天）
+const rangeText = (p, day) => { const n = Math.round((parse(p.until || p.date) - parse(p.date)) / 864e5) + 1, i = Math.round((parse(day) - parse(p.date)) / 864e5) + 1; return `${md(p.date)}～${md(p.until || p.date)}` + (day && n > 1 ? `・第 ${i} 天（共 ${n} 天）` : ""); };
 const plansOn = day => PLANS.filter(p => occurs(p, day)).map(p => planItem(p, day));
 const sortT = (x, y) => tkey(x.time).localeCompare(tkey(y.time));
 // 月曆格子：行程、預約照時間排在前面，待辦放後面
 const itemsOn = day => { const all = [...bookingsOn(day), ...artsOn(day), ...plansOn(day)]; return [...all.filter(e => !e.todo).sort(sortT), ...all.filter(e => e.todo).sort(sortT)]; };
 const lead = t => t ? esc(t) : "這天內";
-const repText = p => p.repeat === "daily" ? "每天" : p.repeat === "weekly" ? "每週" + (p.wd || []).map(i => WD[i]).join("、") : p.repeat === "monthly" ? `每月 ${parse(p.date).getDate()} 號` : "";
+const repText = p => p.repeat === "range" ? rangeText(p, "") : p.repeat === "daily" ? "每天" : p.repeat === "weekly" ? "每週" + (p.wd || []).map(i => WD[i]).join("、") : p.repeat === "monthly" ? `每月 ${parse(p.date).getDate()} 號` : "";
 
 function render() {
   TODAY = ymd(new Date());
@@ -501,7 +504,7 @@ const tickRow = (e, lbl) => e.src !== "plan" || e.todo ? row(e, lbl) :
   `<div class="evr${e.done ? " done" : ""}"><label class="ck" title="做完了就打勾"><input type="checkbox" data-tk="${key(e)}" ${e.done ? "checked" : ""} aria-label="${esc(e.title)} 做完了"></label>${row(e, lbl)}</div>`;
 function todoRow(e, extra = "") {
   return `<div class="td${e.done ? " done" : ""}"><input type="checkbox" data-tk="${key(e)}" ${e.done ? "checked" : ""} aria-label="做完了">
-    <span class="w" data-k="${key(e)}"><span>${hm(e.time) ? `<b>${esc(e.time)}</b> ` : ""}${esc(e.title)}</span>${extra}${e.note || e.p.repeat ? `<small>${esc([e.p.repeat ? repText(e.p) : "", e.note].filter(Boolean).join("・"))}</small>` : ""}</span></div>`;
+    <span class="w" data-k="${key(e)}"><span>${hm(e.time) ? `<b>${esc(e.time)}</b> ` : ""}${esc(e.title)}</span>${extra}${e.note || (e.p.repeat && e.p.repeat !== "range") ? `<small>${esc([e.p.repeat && e.p.repeat !== "range" ? repText(e.p) : "", e.note].filter(Boolean).join("・"))}</small>` : ""}</span></div>`;
 }
 const fixedRow = p => row({ src: "plan", p, kind: KIND[p.kind] ? p.kind : "life", title: (p.todo ? "○ " : "") + p.title,
   note: [repText(p), p.until ? `到 ${parse(p.until).getMonth() + 1}/${parse(p.until).getDate()}` : "", p.note].filter(Boolean).join("・") }, p.time || "這天內");
@@ -541,12 +544,12 @@ function renderUp() {
   const out = [];
   for (let i = 0; i < 60 && out.length < 10; i++) {
     const k = ymd(new Date(Date.now() + i * 864e5));
-    for (const e of itemsOn(k)) if (!(e.src === "plan" && e.p.repeat) && !(e.src === "plan" && e.done)) out.push([k, e]);
+    for (const e of itemsOn(k)) if (!(e.src === "plan" && e.p.repeat && e.p.repeat !== "range") && !(e.src === "plan" && e.done)) out.push([k, e]);
   }
   $("#up").innerHTML = out.length ? out.slice(0, 10).map(([k, e]) => { const d = parse(k); return row({ ...e, title: (e.todo ? "○ " : "") + e.title }, `${d.getMonth() + 1}/${d.getDate()}<span>週${WD[d.getDay()]}${e.time ? " " + esc(e.time) : ""}</span>`); }).join("") : `<p class="empty">接下來沒有行程。</p>`;
 }
 function renderFixed() {
-  const fx = PLANS.filter(p => p.repeat && (!p.until || p.until >= TODAY));
+  const fx = PLANS.filter(p => p.repeat && p.repeat !== "range" && (!p.until || p.until >= TODAY));
   $("#fixed").innerHTML = fx.length ? fx.map(p => fixedRow(p)).join("") :
     (plansOk && !PLANS.length ? `<p class="empty">還沒有行程。</p><button class="btn" id="seed">匯入 Claude 整理好的行程</button>` : `<p class="empty">還沒有固定的事。</p>`);
   const s = $("#seed"); if (s) s.onclick = seed;
@@ -620,7 +623,8 @@ const fType = () => document.querySelector("input[name=fType]:checked").value;
 const syncForm = () => {
   const r = $("#fRep").value, todo = fType() === "todo", nd = todo && $("#fNoDate").checked;
   $("#fWds").classList.toggle("hidden", r !== "weekly"); $("#fUntilL").classList.toggle("hidden", !r);
-  $("#fDateLt").textContent = r ? "從哪一天開始" : "日期";
+  $("#fDateLt").textContent = r === "range" ? "從哪一天" : r ? "從哪一天開始" : "日期";
+  $("#fUntilL").firstChild.textContent = r === "range" ? "到哪一天" : "到哪一天為止（不填就一直重複）"; $("#fUntil").required = r === "range";
   $("#fNoDateL").classList.toggle("hidden", !todo || !!r); $("#fDateL").classList.toggle("hidden", nd);
   $("#dlgT").textContent = (editing ? "修改" : "新增") + (todo ? "待辦" : "行程");
 };
@@ -642,6 +646,7 @@ $("#f").onsubmit = async e => {
   e.preventDefault();
   const rep = $("#fRep").value, wd = [...$("#fWds").querySelectorAll("input:checked")].map(x => +x.value), todo = fType() === "todo";
   if (rep === "weekly" && !wd.length) { $("#fRep").focus(); return; }
+  if (rep === "range" && (!$("#fUntil").value || $("#fUntil").value < $("#fDate").value)) { $("#fUntil").focus(); return; }
   const noDate = todo && !rep && $("#fNoDate").checked;
   const p = { ...(editing || {}), id: editing?.id || uid(), title: $("#fTitle").value.trim(), date: noDate ? "" : $("#fDate").value, time: $("#fTime").value.trim(), kind: $("#fKind").value,
     note: $("#fNote").value.trim(), repeat: rep, wd: rep === "weekly" ? wd : [], until: rep ? $("#fUntil").value : "", todo, updatedAt: Date.now(), createdAt: editing?.createdAt || Date.now() };
