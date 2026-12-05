@@ -16,7 +16,7 @@
  * 改用 Lark 通知（新預約、預約前提醒、每天早上的行程＋待辦）：
  *   1. 指令碼屬性加 LARK_WEBHOOK = Lark 群組「自訂機器人」的 Webhook 網址
  *   2. 執行一次 larkSetup 函式 → Lark 會收到「設定完成」
- *   可以調整（不填就用預設）：REMIND_MIN = 預約前幾分鐘提醒（預設 30）
+ *   可以調整（不填就用預設）：REMIND_MIN = 預約前幾分鐘提醒，可以寫好幾個（預設 30,15）
  *                              BRIEF_TIME = 早上幾點傳行程（預設 08:00）
  *                              ALSO_LINE  = yes 的話 LINE 也照樣通知
  */
@@ -151,6 +151,7 @@ function checkNew() {
   if (prop('LARK_WEBHOOK')) {
     try { remind_(); } catch (e) { console.error(e); }
     try { maybeBrief_(); } catch (e) { console.error(e); }
+    try { if (new Date().getMinutes() % 10 === 0) unpaid_(); } catch (e) { console.error(e); } // 每 10 分鐘看一次就好
   }
 }
 
@@ -238,14 +239,21 @@ function larkSetup() {
   ScriptApp.newTrigger('checkNew').timeBased().everyMinutes(1).create();
   postLark_(['✅ Lark 通知設定完成！', '',
     '🔔 有人在網站預約、填匯款資料，會馬上通知你',
-    '⏰ 每場預約開始前 ' + remindMin_() + ' 分鐘提醒你',
+    '⏰ 每場預約開始前 ' + remindMins_().join('、') + ' 分鐘提醒你',
+    '💸 客人網站預約超過 24 小時還沒付款，提醒你一次',
     '☀️ 每天早上 ' + briefTime_() + ' 傳今天的行程和待辦事項'].join('\n'));
   Logger.log('✅ 設定完成！Lark 應該收到一則訊息了');
 }
 // 想立刻看看早安行程長什麼樣子，可以執行這個
 function larkBriefNow() { postLark_(briefText_()); }
 
-function remindMin_() { var n = parseInt(prop('REMIND_MIN'), 10); return n > 0 && n <= 180 ? n : 30; }
+// 預約前幾分鐘提醒（由大到小），例如 [30, 15]
+function remindMins_() {
+  var l = String(prop('REMIND_MIN') || '30,15').split(/[,，、\s]+/).map(function (x) { return parseInt(x, 10); })
+    .filter(function (n) { return n > 0 && n <= 180; });
+  l = l.filter(function (n, i) { return l.indexOf(n) === i; }).sort(function (a, b) { return b - a; });
+  return l.length ? l : [30, 15];
+}
 function briefTime_() { var t = prop('BRIEF_TIME'); return /^\d{2}:\d{2}$/.test(t) ? t : '08:00'; }
 function twNow_() { var d = new Date(); return { date: Utilities.formatDate(d, 'Asia/Taipei', 'yyyy-MM-dd'), hm: Utilities.formatDate(d, 'Asia/Taipei', 'HH:mm'), ms: d.getTime() }; }
 function slotMs_(date, time) { return new Date(date + 'T' + time + ':00+08:00').getTime(); }
@@ -255,17 +263,38 @@ function svcShort_(s) { s = String(s || ''); return s.split('｜').pop().replace
 var LIVE_ = { booked: 1, pending: 1 };
 
 // ⏰ 預約前提醒
+// 用「還剩幾分鐘 ≤ 30」判斷、記下發過哪一次，排程晚一點跑也不會漏、不會重複
 function remind_() {
-  var now = twNow_(), win = remindMin_() * 60000;
+  var now = twNow_(), mins = remindMins_();
   fsWhereEq_('bookings', 'date', now.date).forEach(function (b) {
     if (b.deletedAt || !LIVE_[b.status] || !/^\d{2}:\d{2}$/.test(b.time || '')) return;
     var left = slotMs_(b.date, b.time) - now.ms, key = b.date + ' ' + b.time;
-    if (left <= 0 || left > win || b.remindedFor === key) return;
+    if (left <= 0) return;
+    var sent = String(b.remindedFor || '').split(','), due = mins.filter(function (m) { return left <= m * 60000; });
+    var todo = due.filter(function (m) { return sent.indexOf(key + '@' + m) < 0; });
+    if (!todo.length) return;
+    // 錯過 30 分鐘那次（例如剛好 14 分鐘才跑到），只發最近的一次，30 分鐘那次也記成發過
     notify_(['⏰ ' + Math.ceil(left / 60000) + ' 分鐘後有預約', '',
       b.time + '　' + (b.pet || '') + '｜' + (b.customerName || ''),
       svcShort_(b.service) + (b.method ? '・' + b.method : '') + (b.status === 'pending' ? '（還沒確認）' : ''),
       '', '後台 👉 ' + MANAGER_URL].join('\n'));
-    fsUpdate('bookings/' + b._id, { remindedFor: key });
+    var keep = sent.filter(function (x) { return x.indexOf(key + '@') === 0; });
+    fsUpdate('bookings/' + b._id, { remindedFor: keep.concat(due.map(function (m) { return key + '@' + m; })).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).join(',') });
+  });
+}
+
+// 💸 客人網站預約超過 24 小時：還沒填匯款資料、也還沒付清 → 提醒一次
+function unpaid_() {
+  var now = Date.now(), since = now - 14 * 86400000;
+  var paid = {}; fsRecent_('payments', since).forEach(function (p) { paid[p._id] = 1; });
+  fsRecent_('bookings', since).forEach(function (b) {
+    if (!b.web || b.deletedAt || !LIVE_[b.status] || b.balancePaid || b.unpaidRemindedAt || paid[b._id]) return;
+    if (now - Number(b.createdAt || now) < 24 * 3600000) return;
+    notify_(['💸 預約超過 24 小時還沒付款', '',
+      (b.pet || '') + '｜' + (b.customerName || ''),
+      '預約：' + (b.date ? dLabel_(b.date) : '') + ' ' + (b.time || '') + '｜' + svcShort_(b.service),
+      'Email：' + (b.contact || ''), '', '可以在 LINE 提醒客人匯款，或到後台處理 👉 ' + MANAGER_URL].join('\n'));
+    fsUpdate('bookings/' + b._id, { unpaidRemindedAt: Date.now() });
   });
 }
 
