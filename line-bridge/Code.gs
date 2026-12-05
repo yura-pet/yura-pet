@@ -18,6 +18,7 @@
  *   2. 執行一次 larkSetup 函式 → Lark 會收到「設定完成」
  *   可以調整（不填就用預設）：REMIND_MIN = 預約前幾分鐘提醒，可以寫好幾個（預設 30,15）
  *                              BRIEF_TIME = 早上幾點傳行程（預設 08:00）
+ *                              PLAN_REMIND_MIN = 行程表的事情前幾分鐘提醒（預設 5，填 0 就不提醒）
  *                              ALSO_LINE  = yes 的話 LINE 也照樣通知
  */
 var PROJECT = 'yura-booking';
@@ -151,6 +152,7 @@ function checkNew() {
   if (prop('LARK_WEBHOOK')) {
     try { remind_(); } catch (e) { console.error(e); }
     try { maybeBrief_(); } catch (e) { console.error(e); }
+    try { remindPlans_(); } catch (e) { console.error(e); }
     try { if (new Date().getMinutes() % 10 === 0) unpaid_(); } catch (e) { console.error(e); } // 每 10 分鐘看一次就好
   }
 }
@@ -241,6 +243,7 @@ function larkSetup() {
     '🔔 有人在網站預約、填匯款資料，會馬上通知你',
     '⏰ 每場預約開始前 ' + remindMins_().join('、') + ' 分鐘提醒你',
     '💸 客人網站預約超過 24 小時還沒付款，提醒你一次',
+    '📌 行程表裡有時間的事，開始前 ' + planMin_() + ' 分鐘提醒你',
     '☀️ 每天早上 ' + briefTime_() + ' 傳今天的行程和待辦事項'].join('\n'));
   Logger.log('✅ 設定完成！Lark 應該收到一則訊息了');
 }
@@ -315,7 +318,16 @@ function briefText_() {
     today.forEach(function (b) {
       out.push('・' + b.time + '　' + (b.pet || '') + '｜' + (b.customerName || '') + '｜' + svcShort_(b.service) + (b.method ? '・' + b.method : '') + (b.status === 'pending' ? '（還沒確認）' : ''));
     });
-  } else out.push('🗓 今天沒有預約，好好休息 🌿');
+  } else out.push('🗓 今天沒有預約');
+
+  var plans = plansToday_(now.date, true);
+  out.push('');
+  if (plans.length) {
+    out.push('📌 我的行程（' + plans.length + '）');
+    plans.forEach(function (p) {
+      out.push('・' + (p.time || '這天內') + '　' + (p.title || '') + (PLAN_KIND_[p.kind] ? '［' + PLAN_KIND_[p.kind] + '］' : '') + (p.note ? '｜' + String(p.note).slice(0, 60) : ''));
+    });
+  } else out.push('📌 行程表今天沒有安排' + (today.length ? '' : '，好好休息 🌿'));
 
   var todo = [];
   var pending = all.filter(function (b) { return b.status === 'pending'; });
@@ -359,3 +371,44 @@ function fsWhereEq_(col, field, val) {
   return fsRun_({ from: [{ collectionId: col }], where: { fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: { stringValue: val } } } });
 }
 function fsAll_(col) { return fsRun_({ from: [{ collectionId: col }], limit: 2000 }); }
+
+// ================= 行程表（schedule 頁的 plans）=================
+var PLAN_KIND_ = { work: '工作・發文', life: '生活', art: '畫畫', big: '大日子' };
+function planMin_() { var v = prop('PLAN_REMIND_MIN'); if (v === '0') return 0; var n = parseInt(v, 10); return n > 0 && n <= 120 ? n : 5; }
+// 今天的行程：只有這天的＋會重複的（每天、每週幾），照時間排；有時間的在前面
+function plansToday_(date, fresh) {
+  var cache = CacheService.getScriptCache(), ck = 'plans_' + date, hit = !fresh && cache.get(ck);
+  var list;
+  if (hit) list = JSON.parse(hit);
+  else {
+    var once = fsWhereEq_('plans', 'date', date).filter(function (p) { return !p.repeat; });
+    var rep = fsRun_({ from: [{ collectionId: 'plans' }], where: { fieldFilter: { field: { fieldPath: 'repeat' }, op: 'IN',
+      value: { arrayValue: { values: [{ stringValue: 'daily' }, { stringValue: 'weekly' }] } } } } });
+    var wd = new Date(date + 'T12:00:00+08:00').getUTCDay();
+    rep = rep.filter(function (p) {
+      if (!p.date || date < p.date || (p.until && date > p.until)) return false;
+      return p.repeat === 'daily' || (p.wd || []).map(Number).indexOf(wd) >= 0;
+    });
+    list = once.concat(rep).map(function (p) { return { id: p._id, title: p.title || '', time: String(p.time || '').trim(), kind: p.kind || '', note: p.note || '' }; });
+    cache.put(ck, JSON.stringify(list), 300); // 5 分鐘內不用重讀，省 Firebase 讀取次數
+  }
+  var t = function (p) { var m = p.time.match(/^(\d{1,2}):(\d{2})/); return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : '99:99'; };
+  return list.sort(function (a, b) { return t(a).localeCompare(t(b)); });
+}
+// 📌 行程開始前幾分鐘提醒（只傳 Lark）
+function remindPlans_() {
+  var min = planMin_(); if (!min) return;
+  var now = twNow_(), sp = PropertiesService.getScriptProperties();
+  var st = {}; try { st = JSON.parse(sp.getProperty('PLAN_REMINDED') || '{}'); } catch (e) {}
+  if (st.date !== now.date) st = { date: now.date, keys: [] };
+  var changed = false;
+  plansToday_(now.date, false).forEach(function (p) {
+    var m = p.time.match(/^(\d{1,2}):(\d{2})/); if (!m) return;
+    var hm = ('0' + m[1]).slice(-2) + ':' + m[2], key = p.id + '@' + hm;
+    var left = slotMs_(now.date, hm) - now.ms;
+    if (left <= 0 || left > min * 60000 || st.keys.indexOf(key) >= 0) return;
+    postLark_(['📌 ' + Math.ceil(left / 60000) + ' 分鐘後：' + p.title, hm + (p.note ? '｜' + String(p.note).slice(0, 100) : '')].join('\n'));
+    st.keys.push(key); changed = true;
+  });
+  if (changed) sp.setProperty('PLAN_REMINDED', JSON.stringify(st));
+}
