@@ -1024,7 +1024,15 @@ const REC_TAGS = ["想念", "生氣", "吃醋", "搬家", "新成員", "生病",
 const CONSENT = { ask: "還沒問", yes: "同意分享", no: "不同意分享" };
 const canRecord = b => !b.deletedAt && ["booked", "done"].includes(b.status) && /^\d{4}-\d{2}-\d{2}$/.test(b.date || "")
   && (b.date < todayStr() || (b.date === todayStr() && b.status === "done"));
-const hasRecord = b => !!(b.record && (((b.record.items || []).some(x => (x.q || "").trim() || (x.a || "").trim())) || (b.record.summary || "").trim()));
+// 每一題四格（舊紀錄的 a＝毛孩說，照樣讀得到）
+const REC_FIELDS = [
+  { k: "q", label: "主人想問", ph: "例：牠為什麼最近都不吃飯？", rows: 2 },
+  { k: "feel", label: "Yura 的體感", ph: "例：肩膀抽痛、心口悶悶的", rows: 2 },
+  { k: "a", label: "毛孩說", ph: "毛孩說的話…", rows: 3 },
+  { k: "reply", label: "主人的回應", ph: "例：主人說牠上週剛看過醫生", rows: 2 }
+];
+const itemFilled = x => !!x && REC_FIELDS.some(f => (x[f.k] || "").trim());
+const hasRecord = b => !!(b.record && ((b.record.items || []).some(itemFilled) || ["summary", "background", "quote"].some(k => (b.record[k] || "").trim())));
 const svcShort = s => String(s || "").split("｜").pop().replace(/（[^）]*）/g, "").trim() || String(s || "");
 const petLabel = p => p.name + ((p.species || p.sex) ? `（${[p.species, p.sex].filter(Boolean).join("，")}）` : "");
 const slashDate = s => { const [y, m, d] = s.split("-"); return `${y}/${+m}/${+d}`; };
@@ -1041,15 +1049,89 @@ function petsFromBooking(b) {
 }
 const allTags = () => [...new Set([...REC_TAGS, ...DB.bookings.flatMap(b => (b.record && b.record.tags) || [])])];
 
+
+// ---- 📋 整份貼上：把整理好的文字分進各格 ----
+const PASTE_LABELS = [
+  { re: /^背景$/, to: "background" },
+  { re: /^(主人想問|主人問|主人的問題|問題)$/, to: "q" },
+  { re: /^((Yura|溝通師|CC)\s*的?\s*體感|體感)$/i, to: "feel" },
+  { re: /^(毛孩說|毛孩回覆|毛孩回答)$/, to: "a" },
+  { re: /^(主人的?回應(／補充)?|主人的?補充|主人回覆)$/, to: "reply" },
+  { re: /^(最揪心的一句話|揪心的一句話|金句)$/, to: "quote" },
+  { re: /^(一句話重點|重點)$/, to: "summary" },
+  { re: /^關鍵字$/, to: "tags" },
+  { re: /^(分享同意|同不同意分享|同意分享)$/, to: "consent" }
+];
+const LABEL_WORDS = "背景|主人想問|主人問|主人的問題|(?:Yura|溝通師|CC)\\s*的?\\s*體感|毛孩說|毛孩回覆|毛孩回答|主人的?回應(?:／補充)?|主人的?補充|主人回覆|最揪心的一句話|揪心的一句話|金句|一句話重點|關鍵字|分享同意";
+// 從 LINE、預覽畫面複製時換行常被吃掉：標籤出現在句子中間也先切開（標籤後面可以帶「（小咪）」）
+const MID_LABEL = new RegExp(`[ \\t　]+(?=(?:第\\s*\\d+\\s*題[：:]?\\s*|\\d+\\s*[.、．)]\\s*)?(?:${LABEL_WORDS})\\s*(?:（[^）]{1,12}）)?\\s*[：:])`, "gi");
+function parsePaste(text) {
+  const out = { background: "", quote: "", summary: "", tags: null, consent: null, items: [] };
+  let cur = null, field = null;
+  const join = (o, v) => (o && v ? `${o}\n${v}` : o || v);
+  const ITEM = ["q", "feel", "a", "reply"];
+  String(text || "").replace(/\r/g, "").replace(MID_LABEL, "\n").split("\n").forEach(raw => {
+    let line = raw.trim();
+    if (!line || /^[-─—=＝_*]{3,}$/.test(line) || /^#+\s/.test(line)) return;
+    line = line.replace(/^(第\s*\d+\s*題[：:]?\s*|\d+\s*[.、．)]\s*|[-•・*]\s+)/, "").trim();
+    if (!line) return;
+    const m = /^([^：:]{1,20})[：:]\s*(.*)$/.exec(line);
+    if (m) {
+      let label = m[1].replace(/\*/g, "").trim(), pet = "";
+      const pm = /^(.*?)\s*（([^）]{1,12})）$/.exec(label); if (pm) { label = pm[1].trim(); pet = pm[2].trim(); }
+      const hit = PASTE_LABELS.find(l => l.re.test(label));
+      if (hit) {
+        const val = m[2].trim(), k = hit.to;
+        if (ITEM.includes(k)) {
+          if (k === "q" || !cur || (cur[k] || "").trim()) { cur = { pet: "", q: "", feel: "", a: "", reply: "" }; out.items.push(cur); }
+          cur[k] = val; if (pet && !cur.pet) cur.pet = pet;
+        } else if (k === "tags") out.tags = val.split(/[、,，\s#]+/).map(x => x.trim()).filter(Boolean);
+        else if (k === "consent") out.consent = /不/.test(val) ? "no" : /(可以|同意|好|yes)/i.test(val) ? "yes" : "ask";
+        else out[k] = join(out[k], val);
+        field = k; return;
+      }
+    }
+    if (!field || field === "tags" || field === "consent") return; // 開頭沒標籤的字（例如日期、標題）略過
+    if (ITEM.includes(field)) cur[field] = join(cur[field], line); else out[field] = join(out[field], line);
+  });
+  out.items = out.items.filter(itemFilled);
+  return out;
+}
+
 function aiText(b) {
   const r = b.record, pets = r.pets || [], multi = pets.length > 1;
-  const out = [`日期：${slashDate(b.date)}`, `毛孩：${pets.map(petLabel).join("、")}`, `服務：${svcShort(b.service)}`,
-    `重點：${(r.summary || "").trim()}`, `關鍵字：${(r.tags || []).join("、")}`];
-  (r.items || []).filter(x => (x.q || "").trim() || (x.a || "").trim()).forEach((x, i) => {
-    out.push("", `第 ${i + 1} 題`, `主人想問${multi && x.pet ? `（${x.pet}）` : ""}：${(x.q || "").trim()}`, `毛孩回覆：${(x.a || "").trim()}`);
+  const out = [`日期：${slashDate(b.date)}`, `毛孩：${pets.map(petLabel).join("、")}`, `服務：${svcShort(b.service)}`];
+  if ((r.background || "").trim()) out.push(`背景：${r.background.trim()}`);
+  if ((r.quote || "").trim()) out.push(`最揪心的一句話：${r.quote.trim()}`);
+  out.push(`重點：${(r.summary || "").trim()}`, `關鍵字：${(r.tags || []).join("、")}`);
+  (r.items || []).filter(itemFilled).forEach((x, i) => {
+    out.push("", `第 ${i + 1} 題`);
+    REC_FIELDS.forEach(f => { const v = (x[f.k] || "").trim(); if (v) out.push(`${f.label}${f.k === "q" && multi && x.pet ? `（${x.pet}）` : ""}：${v}`); });
   });
   return out.join("\n");
 }
+const PASTE_GUIDE = `請幫我把下面的寵物溝通內容（LINE 截圖、逐字稿或筆記）整理成這個格式，只輸出整理好的文字，不要加其他說明：
+
+背景：（這次溝通前的狀況，一兩句）
+最揪心的一句話：（毛孩最打動人的一句話，原話）
+一句話重點：（整場溝通最重要的發現，一句話）
+關鍵字：（用頓號分開，例如：想念、搬家、吃醋）
+分享同意：還沒問
+
+主人想問：（第一題的問題）
+Yura 的體感：（溝通時身體或情緒的感受，沒有就整行刪掉）
+毛孩說：（毛孩的回答，盡量保留原話）
+主人的回應：（主人聽完的反應或補充，沒有就整行刪掉）
+
+主人想問：（第二題…）
+毛孩說：…
+
+規則：
+1. 每一題都從「主人想問：」開始，有幾題就寫幾組。
+2. 一次溝通好幾隻毛孩時，寫成「主人想問（小白）：…」，括號裡放這題問的是哪一隻。
+3. 不要寫客人的名字、電話、LINE、Email 或住址，毛孩名字可以。
+4. 毛孩說的話盡量保留原本的說法，不要改寫成太文謅謅。`;
+
 async function copyPlain(t) {
   try { await navigator.clipboard.writeText(t); return true; } catch {}
   try { const ta = document.createElement("textarea"); ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.append(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove(); return ok; } catch { return false; }
@@ -1083,12 +1165,13 @@ function recView() {
   $("#recTitle").textContent = `📝 ${(r.pets || []).map(p => p.name).join("、") || b.pet}`;
   $("#recBody").innerHTML = `${recHead(b)}
     <div class="rec-pets">${(r.pets || []).map(p => `<span class="rec-chip">${esc(petLabel(p))}</span>`).join("")}</div>
+    ${r.background ? `<div class="rec-bg"><b>背景</b>${esc(r.background)}</div>` : ""}
+    ${r.quote ? `<div class="rec-quote">「${esc(r.quote)}」</div>` : ""}
     ${r.summary ? `<div class="rec-sum">💡 ${esc(r.summary)}</div>` : ""}
     <div class="rec-tags">${(r.tags || []).map(t => `<span class="rec-chip on">${esc(t)}</span>`).join("")}<span class="rec-consent c-${r.consent || "ask"}">${CONSENT[r.consent || "ask"]}</span></div>
-    ${(r.items || []).filter(x => (x.q || "").trim() || (x.a || "").trim()).map((x, i) => `<div class="rec-qa">
+    ${(r.items || []).filter(itemFilled).map((x, i) => `<div class="rec-qa">
       <div class="rec-qn">第 ${i + 1} 題${multi && x.pet ? `・${esc(x.pet)}` : ""}</div>
-      <div class="rec-q"><b>主人想問</b>${esc(x.q || "")}</div>
-      <div class="rec-a"><b>毛孩回覆</b>${esc(x.a || "")}</div></div>`).join("") || `<div class="empty">還沒有問答</div>`}
+      ${REC_FIELDS.filter(f => (x[f.k] || "").trim()).map(f => `<div class="rec-line rec-${f.k}"><b>${f.label}</b>${esc(x[f.k])}</div>`).join("")}</div>`).join("") || `<div class="empty">還沒有問答</div>`}
     ${r.updatedAt ? `<small class="muted">最後更新：${fmtTs(r.updatedAt)}</small>` : ""}`;
   $("#recFoot").innerHTML = `<button class="btn" type="button" id="recEditBtn">✏️ 編輯</button><span class="spacer"></span>
     <button class="btn primary" type="button" id="recCopy">📋 複製給 AI</button>`;
@@ -1098,10 +1181,11 @@ function recView() {
 function recEdit() {
   const b = DB.bookings.find(x => x.id === recId); if (!b) return recDlg.close();
   const r = b.record ? JSON.parse(JSON.stringify(b.record)) : {};
+  const blank = () => ({ pet: "", q: "", feel: "", a: "", reply: "" });
   recDraft = {
     pets: (r.pets && r.pets.length) ? r.pets : petsFromBooking(b),
-    items: (r.items && r.items.length) ? r.items : [{ pet: "", q: "", a: "" }],
-    summary: r.summary || "", tags: r.tags || [], consent: r.consent || "ask"
+    items: (r.items && r.items.length) ? r.items.map(x => ({ ...blank(), ...x })) : [blank()],
+    background: r.background || "", quote: r.quote || "", summary: r.summary || "", tags: r.tags || [], consent: r.consent || "ask", pasteOpen: false
   };
   $("#recTitle").textContent = `📝 ${hasRecord(b) ? "編輯" : "填寫"}溝通紀錄`;
   drawRecEdit(b);
@@ -1111,26 +1195,35 @@ function recEdit() {
   $("#recSave").onclick = async () => {
     syncRecDraft();
     const d = recDraft;
-    d.pets = d.pets.map(p => ({ name: p.name.trim(), species: p.species.trim(), sex: p.sex })).filter(p => p.name);
-    d.items = d.items.map(x => ({ pet: x.pet || "", q: x.q.trim(), a: x.a.trim() })).filter(x => x.q || x.a);
-    d.summary = d.summary.trim();
-    if (!d.items.length && !d.summary) return toast("至少填一題問答，或一句話重點");
-    if (!d.pets.length) return toast("請填毛孩名字");
-    try { await saveRecord(recId, d); toast("溝通紀錄已儲存 ✨"); recView(); } catch {}
+    const rec = {
+      pets: d.pets.map(p => ({ name: p.name.trim(), species: p.species.trim(), sex: p.sex })).filter(p => p.name),
+      items: d.items.map(x => ({ pet: x.pet || "", q: x.q.trim(), feel: x.feel.trim(), a: x.a.trim(), reply: x.reply.trim() })).filter(itemFilled),
+      background: d.background.trim(), quote: d.quote.trim(), summary: d.summary.trim(), tags: d.tags, consent: d.consent
+    };
+    if (!rec.items.length && !rec.summary && !rec.background && !rec.quote) return toast("至少填一題問答，或一句話重點");
+    if (!rec.pets.length) return toast("請填毛孩名字");
+    try { await saveRecord(recId, rec); toast("溝通紀錄已儲存 ✨"); recView(); } catch {}
   };
 }
 function syncRecDraft() {
   const body = $("#recBody");
   body.querySelectorAll("[data-pf]").forEach(el => { recDraft.pets[+el.dataset.i][el.dataset.pf] = el.value; });
   body.querySelectorAll("[data-if]").forEach(el => { recDraft.items[+el.dataset.i][el.dataset.if] = el.value; });
-  const s = $("#recSummary"); if (s) recDraft.summary = s.value;
+  ["summary", "background", "quote"].forEach(k => { const el = body.querySelector(`[data-rf="${k}"]`); if (el) recDraft[k] = el.value; });
   const c = body.querySelector("input[name=recConsent]:checked"); if (c) recDraft.consent = c.value;
+  const pt = $("#recPasteText"); if (pt) recDraft.pasteText = pt.value;
 }
 function drawRecEdit(b) {
   const d = recDraft, multi = d.pets.length > 1;
   const petOpts = sel => `<option value="">（哪一隻）</option>` + d.pets.filter(p => p.name.trim()).map(p => `<option ${p.name === sel ? "selected" : ""}>${esc(p.name)}</option>`).join("");
   const tags = [...new Set([...allTags(), ...d.tags])];
   $("#recBody").innerHTML = `${recHead(b)}
+    <div class="rec-paste">${d.pasteOpen ? `
+      <label class="fld"><span>📋 把整理好的文字整份貼在這裡</span>
+        <textarea id="recPasteText" rows="7" placeholder="每一行開頭寫「主人想問：」「Yura 的體感：」「毛孩說：」「主人的回應：」，還有「背景：」「最揪心的一句話：」「一句話重點：」「關鍵字：」">${esc(d.pasteText || "")}</textarea>
+        <small class="hint">會自動分到下面各格，分好之後檢查一下再按「儲存」。</small></label>
+      <div class="rec-paste-btns"><button class="btn small" type="button" id="recPasteCancel">收起來</button><button class="btn small primary" type="button" id="recPasteGo">自動分格</button></div>`
+      : `<button class="btn small rec-paste-open" type="button" id="recPasteOpen">📋 整份貼上</button>`}</div>
     <div class="rec-sec"><h4>毛孩</h4>
       ${d.pets.map((p, i) => `<div class="rec-pet">
         <input type="text" data-pf="name" data-i="${i}" value="${esc(p.name)}" placeholder="名字">
@@ -1138,25 +1231,43 @@ function drawRecEdit(b) {
         <select data-pf="sex" data-i="${i}"><option value="">性別</option><option ${p.sex === "公" ? "selected" : ""}>公</option><option ${p.sex === "母" ? "selected" : ""}>母</option></select>
         ${d.pets.length > 1 ? `<button class="btn small" type="button" data-petdel="${i}" aria-label="移除">✕</button>` : ""}</div>`).join("")}
       <button class="btn small" type="button" id="recAddPet">＋ 加一隻</button></div>
-    <div class="rec-sec"><h4>一句話重點</h4><input type="text" id="recSummary" value="${esc(d.summary)}" placeholder="例：牠不是不愛新成員，是怕自己被取代"></div>
+    <div class="rec-sec"><h4>背景</h4><textarea rows="2" data-rf="background" placeholder="例：剛搬家兩週，貓咪一直躲在床底">${esc(d.background)}</textarea></div>
     <div class="rec-sec"><h4>問答</h4>
       ${d.items.map((x, i) => `<div class="rec-item">
         <div class="rec-item-head"><b>第 ${i + 1} 題</b>${multi ? `<select data-if="pet" data-i="${i}">${petOpts(x.pet)}</select>` : ""}<span class="spacer"></span>
           <button class="btn small" type="button" data-imv="${i}|-1" ${i === 0 ? "disabled" : ""} aria-label="上移">⬆</button>
           <button class="btn small" type="button" data-imv="${i}|1" ${i === d.items.length - 1 ? "disabled" : ""} aria-label="下移">⬇</button>
           <button class="btn small" type="button" data-idel="${i}" aria-label="刪除這題">🗑</button></div>
-        <label class="fld"><span>主人想問</span><textarea rows="2" data-if="q" data-i="${i}">${esc(x.q)}</textarea></label>
-        <label class="fld"><span>毛孩回覆</span><textarea rows="3" data-if="a" data-i="${i}">${esc(x.a)}</textarea></label></div>`).join("")}
+        ${REC_FIELDS.map(f => `<label class="fld rec-f-${f.k}"><span>${f.label}</span><textarea rows="${f.rows}" data-if="${f.k}" data-i="${i}" placeholder="${esc(f.ph)}">${esc(x[f.k] || "")}</textarea></label>`).join("")}</div>`).join("")}
       <button class="btn small" type="button" id="recAddItem">＋ 加一題</button></div>
+    <div class="rec-sec"><h4>最揪心的一句話</h4><input type="text" data-rf="quote" value="${esc(d.quote)}" placeholder="毛孩最打動人的那一句，拍短影片很好用"></div>
+    <div class="rec-sec"><h4>一句話重點</h4><input type="text" data-rf="summary" value="${esc(d.summary)}" placeholder="例：牠不是不愛新成員，是怕自己被取代"></div>
     <div class="rec-sec"><h4>關鍵字</h4>
       <div class="rec-tags">${tags.map(t => `<button type="button" class="rec-chip ${d.tags.includes(t) ? "on" : ""}" data-rtag="${esc(t)}">${esc(t)}</button>`).join("")}</div>
       <div class="rec-newtag"><input type="text" id="recNewTag" placeholder="自己打新的關鍵字"><button class="btn small" type="button" id="recAddTag">加入</button></div></div>
     <div class="rec-sec"><h4>分享同意</h4><div class="rec-consents">${Object.entries(CONSENT).map(([k, v]) => `<label><input type="radio" name="recConsent" value="${k}" ${d.consent === k ? "checked" : ""}> ${v}</label>`).join("")}</div></div>`;
   const body = $("#recBody"), redraw = () => { const y = body.scrollTop; drawRecEdit(b); body.scrollTop = y; };
+  const blank = () => ({ pet: "", q: "", feel: "", a: "", reply: "" });
+  if ($("#recPasteOpen")) $("#recPasteOpen").onclick = () => { syncRecDraft(); d.pasteOpen = true; redraw(); $("#recPasteText").focus(); };
+  if ($("#recPasteCancel")) $("#recPasteCancel").onclick = () => { syncRecDraft(); d.pasteOpen = false; redraw(); };
+  if ($("#recPasteGo")) $("#recPasteGo").onclick = () => {
+    syncRecDraft();
+    const pz = parsePaste(d.pasteText);
+    if (!pz.items.length && !pz.background && !pz.summary && !pz.quote) return toast("看不出內容：每一行開頭要寫「主人想問：」「毛孩說：」這類的字");
+    if (pz.items.length && d.items.some(itemFilled) && !confirm("下面已經有題目了，要用貼上的內容換掉嗎？")) return;
+    if (pz.items.length) d.items = pz.items.map(x => ({ ...blank(), ...x }));
+    ["background", "quote", "summary"].forEach(k => { if (pz[k]) d[k] = pz[k]; });
+    if (pz.tags) d.tags = [...new Set([...d.tags, ...pz.tags])];
+    if (pz.consent) d.consent = pz.consent;
+    // 貼上的題目寫了「（小咪）」但上面還沒有這隻毛孩，就幫忙加上
+    pz.items.forEach(x => { if (x.pet && !d.pets.some(p => p.name === x.pet)) { const e = d.pets.findIndex(p => !p.name.trim()); if (e >= 0) d.pets[e].name = x.pet; else d.pets.push({ name: x.pet, species: "", sex: "" }); } });
+    d.pasteOpen = false; d.pasteText = ""; redraw();
+    toast(`已分好 ${pz.items.length} 題，檢查一下再按「儲存」✨`);
+  };
   $("#recAddPet").onclick = () => { syncRecDraft(); d.pets.push({ name: "", species: "", sex: "" }); redraw(); };
   body.querySelectorAll("[data-petdel]").forEach(bt => bt.onclick = () => { syncRecDraft(); d.pets.splice(+bt.dataset.petdel, 1); redraw(); });
-  $("#recAddItem").onclick = () => { syncRecDraft(); d.items.push({ pet: "", q: "", a: "" }); redraw(); const t = body.querySelectorAll('[data-if="q"]'); t[t.length - 1].focus(); };
-  body.querySelectorAll("[data-idel]").forEach(bt => bt.onclick = () => { syncRecDraft(); d.items.splice(+bt.dataset.idel, 1); if (!d.items.length) d.items.push({ pet: "", q: "", a: "" }); redraw(); });
+  $("#recAddItem").onclick = () => { syncRecDraft(); d.items.push(blank()); redraw(); const t = body.querySelectorAll('[data-if="q"]'); t[t.length - 1].focus(); };
+  body.querySelectorAll("[data-idel]").forEach(bt => bt.onclick = () => { syncRecDraft(); d.items.splice(+bt.dataset.idel, 1); if (!d.items.length) d.items.push(blank()); redraw(); });
   body.querySelectorAll("[data-imv]").forEach(bt => bt.onclick = () => {
     syncRecDraft(); const [i, dir] = bt.dataset.imv.split("|").map(Number), j = i + dir;
     if (j < 0 || j >= d.items.length) return; [d.items[i], d.items[j]] = [d.items[j], d.items[i]]; redraw();
@@ -1164,7 +1275,7 @@ function drawRecEdit(b) {
   body.querySelectorAll("[data-rtag]").forEach(bt => bt.onclick = () => {
     const t = bt.dataset.rtag; d.tags = d.tags.includes(t) ? d.tags.filter(x => x !== t) : [...d.tags, t]; bt.classList.toggle("on", d.tags.includes(t));
   });
-  const addTag = () => { syncRecDraft(); const v = $("#recNewTag").value.trim().slice(0, 20); if (!v) return; if (!d.tags.includes(v)) d.tags.push(v); redraw(); };
+  const addTag = () => { syncRecDraft(); const v = $("#recNewTag").value.trim().replace(/^#/, "").slice(0, 20); if (!v) return; if (!d.tags.includes(v)) d.tags.push(v); redraw(); };
   $("#recAddTag").onclick = addTag;
   $("#recNewTag").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); addTag(); } };
 }
@@ -1203,7 +1314,7 @@ function renderCases() {
     if (tg && !(r.tags || []).includes(tg)) return false;
     if (share && r.consent !== "yes") return false;
     if (q) {
-      const hay = [r.summary, ...(r.pets || []).map(p => p.name), b.pet, ...(r.items || []).flatMap(x => [x.q, x.a])].join(" ").toLowerCase();
+      const hay = [r.summary, r.background, r.quote, ...(r.pets || []).map(p => p.name), b.pet, ...(r.items || []).flatMap(x => [x.q, x.feel, x.a, x.reply])].join(" ").toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -1215,12 +1326,14 @@ function renderCases() {
       <b>${esc((r.pets || []).map(p => p.name).join("、") || b.pet)}</b> <small class="muted">${esc(custName(b))}</small>
       <div>${esc(dLabel(b.date))}・${esc(svcShort(b.service))}${(r.pets || []).some(p => p.species) ? "・" + esc([...new Set(r.pets.map(p => p.species).filter(Boolean))].join("、")) : ""}</div>
       ${r.summary ? `<div class="rec-sum-line">💡 ${esc(r.summary)}</div>` : ""}
+      ${r.quote ? `<div class="rec-quote-line">「${esc(r.quote)}」</div>` : ""}
       <div class="rec-tags">${(r.tags || []).map(t => `<span class="rec-chip on">${esc(t)}</span>`).join("")}</div></div>
       <span class="rec-consent c-${r.consent || "ask"}">${CONSENT[r.consent || "ask"]}</span></div>`;
   }).join("") : `<div class="empty">${recs.length ? "沒有符合的案例" : "還沒有溝通紀錄。到「待整理」點一筆開始填吧 📝"}</div>`;
 }
 ["#cMonth", "#cDay", "#cSvc", "#cSpecies", "#cTag", "#cShare"].forEach(id => $(id).onchange = () => { if (id === "#cMonth") $("#cDay").value = ""; renderCases(); });
 $("#cSearch").oninput = renderCases;
+$("#caseGuide").onclick = async () => toast(await copyPlain(PASTE_GUIDE) ? "已複製整理說明：貼給其他 AI，再附上 LINE 截圖或逐字稿 ✨" : "複製失敗");
 
 // ================= 事件 =================
 document.addEventListener("click", e => {
