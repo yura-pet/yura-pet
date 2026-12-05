@@ -312,14 +312,15 @@ body{font-family:ui-rounded,"SF Pro Rounded","Yuanti TC","Arial Rounded MT Bold"
   <label>要做什麼<input id="fTitle" required maxlength="80" placeholder="例如：去貓舍做志工"></label>
   <div class="two">
     <label id="fDateL"><span id="fDateLt">日期</span><input type="date" id="fDate"></label>
-    <label>時間<input id="fTime" maxlength="12" placeholder="14:30 或 10:00-12:00"></label>
+    <label id="fEndL">到哪一天<small style="font-weight:400">（只有一天就空白）</small><input type="date" id="fEnd"></label>
+    <label id="fTimeL">時間<input id="fTime" maxlength="12" placeholder="14:30 或 10:00-12:00"></label>
   </div>
   <label class="check hidden" id="fNoDateL"><input type="checkbox" id="fNoDate"> 沒有日期（想到就先記下來）</label>
   <label>類別<select id="fKind">
     <option value="life">生活</option><option value="work">工作・發文</option><option value="art">畫畫</option><option value="big">大日子</option>
   </select></label>
   <label>備註<textarea id="fNote" maxlength="300" placeholder="例如：帶橘貓 suchan 一起去"></textarea></label>
-  <label>重複<select id="fRep"><option value="">不重複</option><option value="range">連續幾天（從哪天到哪天）</option><option value="daily">每天</option><option value="weekly">每週固定幾天</option><option value="monthly">每月（同一天）</option></select></label>
+  <label>重複<select id="fRep"><option value="">不重複</option><option value="daily">每天</option><option value="weekly">每週固定幾天</option><option value="monthly">每月（同一天）</option></select></label>
   <div class="wds hidden" id="fWds"></div>
   <label id="fUntilL" class="hidden">到哪一天為止（不填就一直重複）<input type="date" id="fUntil"></label>
   <div class="delopt hidden" id="delOpt">
@@ -623,12 +624,14 @@ const fType = () => document.querySelector("input[name=fType]:checked").value;
 const syncForm = () => {
   const r = $("#fRep").value, todo = fType() === "todo", nd = todo && $("#fNoDate").checked;
   $("#fWds").classList.toggle("hidden", r !== "weekly"); $("#fUntilL").classList.toggle("hidden", !r);
-  $("#fDateLt").textContent = r === "range" ? "從哪一天" : r ? "從哪一天開始" : "日期";
+  const span = !r && !nd && !!$("#fEnd").value;
+  $("#fEndL").classList.toggle("hidden", !!r || nd); $("#fTimeL").classList.toggle("hidden", span);
+  $("#fDateLt").textContent = span ? "從哪一天" : r ? "從哪一天開始" : "日期";
   $("#fUntilL").firstChild.textContent = r === "range" ? "到哪一天" : "到哪一天為止（不填就一直重複）"; $("#fUntil").required = r === "range";
   $("#fNoDateL").classList.toggle("hidden", !todo || !!r); $("#fDateL").classList.toggle("hidden", nd);
   $("#dlgT").textContent = (editing ? "修改" : "新增") + (todo ? "待辦" : "行程");
 };
-$("#fRep").onchange = syncForm; $("#fNoDate").onchange = syncForm;
+$("#fRep").onchange = syncForm; $("#fNoDate").onchange = syncForm; $("#fEnd").oninput = syncForm; $("#fEnd").onchange = syncForm;
 document.querySelectorAll("input[name=fType]").forEach(x => x.onchange = syncForm);
 function openEdit(p, day, rep, todo, time, occDay) {
   if (!plansOk && !DEMO) { alertBox(); return; }
@@ -636,7 +639,8 @@ function openEdit(p, day, rep, todo, time, occDay) {
   document.querySelector(`input[name=fType][value=${(p ? p.todo : todo) ? "todo" : "event"}]`).checked = true;
   $("#fTitle").value = p?.title || ""; $("#fDate").value = p ? (p.date || "") : (day || TODAY); $("#fTime").value = p ? (p.time || "") : (time || "");
   $("#fNoDate").checked = !!p && !p.date;
-  $("#fKind").value = p?.kind && KIND[p.kind] ? p.kind : (time || !todo ? "life" : "work"); $("#fNote").value = p?.note || ""; $("#fRep").value = p?.repeat || rep || ""; $("#fUntil").value = p?.until || "";
+  $("#fKind").value = p?.kind && KIND[p.kind] ? p.kind : (time || !todo ? "life" : "work"); $("#fNote").value = p?.note || ""; $("#fRep").value = p?.repeat === "range" ? "" : (p?.repeat || rep || ""); $("#fUntil").value = p?.repeat === "range" ? "" : (p?.until || "");
+  $("#fEnd").value = p?.repeat === "range" ? (p.until || "") : "";
   $("#fWds").querySelectorAll("input").forEach(x => x.checked = (p?.wd || []).includes(+x.value));
   $("#fDel").classList.toggle("hidden", !p); $("#delOpt").classList.add("hidden"); syncForm(); $("#dlg").showModal();
 }
@@ -644,12 +648,15 @@ function alertBox() { notice("⚠️ 還不能存自己的行程：請先到 Fir
 $("#fCancel").onclick = () => $("#dlg").close();
 $("#f").onsubmit = async e => {
   e.preventDefault();
-  const rep = $("#fRep").value, wd = [...$("#fWds").querySelectorAll("input:checked")].map(x => +x.value), todo = fType() === "todo";
+  let rep = $("#fRep").value; const wd = [...$("#fWds").querySelectorAll("input:checked")].map(x => +x.value), todo = fType() === "todo";
   if (rep === "weekly" && !wd.length) { $("#fRep").focus(); return; }
-  if (rep === "range" && (!$("#fUntil").value || $("#fUntil").value < $("#fDate").value)) { $("#fUntil").focus(); return; }
+  // 日期填了「到哪一天」＝連續幾天
+  const end = !rep ? $("#fEnd").value : "";
+  if (end && end < $("#fDate").value) { $("#fEnd").focus(); return; }
+  if (end && end > $("#fDate").value) rep = "range";
   const noDate = todo && !rep && $("#fNoDate").checked;
-  const p = { ...(editing || {}), id: editing?.id || uid(), title: $("#fTitle").value.trim(), date: noDate ? "" : $("#fDate").value, time: $("#fTime").value.trim(), kind: $("#fKind").value,
-    note: $("#fNote").value.trim(), repeat: rep, wd: rep === "weekly" ? wd : [], until: rep ? $("#fUntil").value : "", todo, updatedAt: Date.now(), createdAt: editing?.createdAt || Date.now() };
+  const p = { ...(editing || {}), id: editing?.id || uid(), title: $("#fTitle").value.trim(), date: noDate ? "" : $("#fDate").value, time: rep === "range" ? "" : $("#fTime").value.trim(), kind: $("#fKind").value,
+    note: $("#fNote").value.trim(), repeat: rep, wd: rep === "weekly" ? wd : [], until: rep === "range" ? end : rep ? $("#fUntil").value : "", todo, updatedAt: Date.now(), createdAt: editing?.createdAt || Date.now() };
   if (!p.title) return;
   if (!p.date && !noDate) { $("#fDate").focus(); return; }
   await savePlan(p); $("#dlg").close();
