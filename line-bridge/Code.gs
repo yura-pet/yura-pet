@@ -320,14 +320,20 @@ function briefText_() {
     });
   } else out.push('🗓 今天沒有預約');
 
-  var plans = plansToday_(now.date, true);
+  var plans = plansToday_(now.date, true), evs = plans.filter(function (p) { return !p.todo; });
+  var tds = plans.filter(function (p) { return p.todo && !p.done; }), late = overdueTodos_(now.date);
   out.push('');
-  if (plans.length) {
-    out.push('📌 我的行程（' + plans.length + '）');
-    plans.forEach(function (p) {
+  if (evs.length) {
+    out.push('📌 我的行程（' + evs.length + '）');
+    evs.forEach(function (p) {
       out.push('・' + (p.time || '這天內') + '　' + (p.title || '') + (PLAN_KIND_[p.kind] ? '［' + PLAN_KIND_[p.kind] + '］' : '') + (p.note ? '｜' + String(p.note).slice(0, 60) : ''));
     });
-  } else out.push('📌 行程表今天沒有安排' + (today.length ? '' : '，好好休息 🌿'));
+  } else out.push('📌 行程表今天沒有安排' + (today.length || tds.length ? '' : '，好好休息 🌿'));
+  if (tds.length || late.length) {
+    out.push('', '○ 今天的待辦（' + (tds.length + late.length) + '）');
+    tds.forEach(function (p) { out.push('・' + (p.time ? p.time + '　' : '') + p.title + (p.note ? '｜' + String(p.note).slice(0, 60) : '')); });
+    late.forEach(function (p) { out.push('・' + p.title + '（' + dLabel_(p.date) + ' 還沒做完）'); });
+  }
 
   var todo = [];
   var pending = all.filter(function (b) { return b.status === 'pending'; });
@@ -349,7 +355,7 @@ function briefText_() {
     var due = arts.filter(function (a) { return a.due; }).sort(function (a, b) { return String(a.due).localeCompare(String(b.due)); })[0];
     todo.push('🎨 似顏繪進行中：' + arts.length + ' 筆' + (due ? '（最近交件：' + dLabel_(due.due) + ' ' + (due.pet || '') + '）' : ''));
   }
-  out.push('', '✅ 待辦事項');
+  out.push('', '✅ 後台待處理');
   if (todo.length) todo.forEach(function (t) { out.push('・' + t); }); else out.push('・都處理好了 👍');
   out.push('', '後台 👉 ' + MANAGER_URL);
   return out.join('\n');
@@ -383,16 +389,21 @@ function plansToday_(date, fresh) {
   else {
     var once = fsWhereEq_('plans', 'date', date).filter(function (p) { return !p.repeat; });
     var rep = fsRun_({ from: [{ collectionId: 'plans' }], where: { fieldFilter: { field: { fieldPath: 'repeat' }, op: 'IN',
-      value: { arrayValue: { values: [{ stringValue: 'daily' }, { stringValue: 'weekly' }] } } } } });
-    var wd = new Date(date + 'T12:00:00+08:00').getUTCDay();
+      value: { arrayValue: { values: [{ stringValue: 'daily' }, { stringValue: 'weekly' }, { stringValue: 'monthly' }] } } } } });
+    var wd = new Date(date + 'T12:00:00+08:00').getUTCDay(), dom = +date.slice(8);
     rep = rep.filter(function (p) {
-      if (!p.date || date < p.date || (p.until && date > p.until)) return false;
+      if (!p.date || date < p.date || (p.until && date > p.until) || (p.skip && p.skip[date])) return false;
+      if (p.repeat === 'monthly') return +String(p.date).slice(8) === dom;
       return p.repeat === 'daily' || (p.wd || []).map(Number).indexOf(wd) >= 0;
     });
-    list = once.concat(rep).map(function (p) { return { id: p._id, title: p.title || '', time: String(p.time || '').trim(), kind: p.kind || '', note: p.note || '' }; });
+    // 待辦打勾做完的不提醒（重複的待辦每天各自打勾）
+    list = once.concat(rep).map(function (p) {
+      return { id: p._id, title: p.title || '', time: String(p.time || '').trim(), kind: p.kind || '', note: p.note || '',
+        todo: !!p.todo, done: !!(p.repeat ? (p.doneDates && p.doneDates[date]) : p.done) };
+    });
     cache.put(ck, JSON.stringify(list), 300); // 5 分鐘內不用重讀，省 Firebase 讀取次數
   }
-  var t = function (p) { var m = p.time.match(/^(\d{1,2}):(\d{2})/); return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : '99:99'; };
+  var t = function (p) { var m = p.time.match(/^(\d{1,2})[:：](\d{2})/); return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : '99:99'; };
   return list.sort(function (a, b) { return t(a).localeCompare(t(b)); });
 }
 // 📌 行程開始前幾分鐘提醒（只傳 Lark）
@@ -403,12 +414,19 @@ function remindPlans_() {
   if (st.date !== now.date) st = { date: now.date, keys: [] };
   var changed = false;
   plansToday_(now.date, false).forEach(function (p) {
-    var m = p.time.match(/^(\d{1,2}):(\d{2})/); if (!m) return;
+    if (p.done) return;
+    var m = p.time.match(/^(\d{1,2})[:：](\d{2})/); if (!m) return;
     var hm = ('0' + m[1]).slice(-2) + ':' + m[2], key = p.id + '@' + hm;
     var left = slotMs_(now.date, hm) - now.ms;
     if (left <= 0 || left > min * 60000 || st.keys.indexOf(key) >= 0) return;
-    postLark_(['📌 ' + Math.ceil(left / 60000) + ' 分鐘後：' + p.title, hm + (p.note ? '｜' + String(p.note).slice(0, 100) : '')].join('\n'));
+    postLark_([(p.todo ? '○ ' : '📌 ') + Math.ceil(left / 60000) + ' 分鐘後：' + p.title, hm + (p.note ? '｜' + String(p.note).slice(0, 100) : '')].join('\n'));
     st.keys.push(key); changed = true;
   });
   if (changed) sp.setProperty('PLAN_REMINDED', JSON.stringify(st));
+}
+// 之前沒做完的待辦（不重複、有日期、日期在今天以前）
+function overdueTodos_(date) {
+  return fsRun_({ from: [{ collectionId: 'plans' }], where: { fieldFilter: { field: { fieldPath: 'todo' }, op: 'EQUAL', value: { booleanValue: true } } } })
+    .filter(function (p) { return !p.repeat && p.date && p.date < date && !p.done; })
+    .sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
 }

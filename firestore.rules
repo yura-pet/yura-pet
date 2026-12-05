@@ -54,6 +54,8 @@ service cloud.firestore {
     match /photos/{id} { allow read, write: if isAdmin(); }
     match /lineUsers/{id} { allow read, write: if isAdmin(); }
     match /lineMessages/{id} { allow read, write: if isAdmin(); }
+    // Yura 行程表（schedule 頁）自己的行程和待辦：只有你
+    match /plans/{id} { allow read, write: if isAdmin(); }
     // 客人填的匯款資料（匯款人、帳號後五碼），只能新增一次，只有你看得到
     match /payments/{id} {
       allow read, update, delete: if isAdmin();
