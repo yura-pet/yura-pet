@@ -329,3 +329,8 @@ button.rec-chip{cursor:pointer}
 .rec-paste{display:grid;gap:8px}
 .rec-paste-open{width:100%;justify-content:center;border-style:dashed}
 .rec-paste-btns{display:flex;gap:8px;justify-content:flex-end}
+/* ---- 預約海報 ---- */
+.poster-dlg{width:min(720px,calc(100% - 20px))}
+.poster-ctl{display:flex;gap:14px;align-items:end;flex-wrap:wrap}
+.poster-ctl .fld{flex:1;min-width:160px}
+.poster-box img{display:block;width:100%;height:auto;border-radius:14px;box-shadow:0 6px 20px rgba(55,59,92,.15)}

@@ -11,7 +11,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Yura 預約管理</title>
-<link rel="stylesheet" href="app.css?v=20261205a">
+<link rel="stylesheet" href="app.css?v=20261205b">
 </head>
 <body>
 <div class="bg-deco" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>
@@ -160,6 +160,10 @@
     </section>
 
     <section class="tab-page hidden" id="tab-slots">
+      <div class="panel poster-panel">
+        <div class="sec-head"><h3>🖼 預約海報</h3><button class="btn small primary" id="posterOpen" type="button">做這個月的海報</button></div>
+        <p class="muted small">照現在的時段自動畫出「可預約時段」圖：有人預約的時間會劃掉，封鎖的時間不顯示。可以下載，手機上長按圖片就能存。</p>
+      </div>
       <div id="presetBox"></div>
       <div class="panel">
         <div class="sec-head"><h3>每週固定開放時段</h3><span class="muted small" id="slotSaved"></span></div>
@@ -237,6 +241,22 @@
       <button class="btn" type="button" data-close>取消</button>
       <button class="btn primary" type="submit" id="bkSave">儲存</button>
     </div>
+  </form>
+</dialog>
+
+<!-- 預約海報 -->
+<dialog id="posterDlg" class="dlg poster-dlg">
+  <form method="dialog" id="posterForm">
+    <div class="dlg-head"><h3>🖼 預約海報</h3><button class="btn icon" type="button" data-close aria-label="關閉">✕</button></div>
+    <div class="dlg-body">
+      <div class="poster-ctl">
+        <label class="fld"><span>月份</span><select id="posterMonth"></select></label>
+        <label class="case-chk"><input type="checkbox" id="posterFade"> 今天以前的日子變淡</label>
+      </div>
+      <div id="posterBox" class="poster-box"><div class="empty">畫圖中…</div></div>
+      <small class="hint">手機：長按上面的圖 →「加入照片」就能存到相簿。</small>
+    </div>
+    <div class="dlg-foot"><span class="spacer"></span><button class="btn primary" type="button" id="posterDl">⬇ 下載圖片</button></div>
   </form>
 </dialog>
 
@@ -324,6 +344,6 @@
 <datalist id="dl_pets"></datalist>
 <input type="file" id="importFile" accept="application/json" class="hidden">
 <div class="toast" id="toast"></div>
-<script src="app.js?v=20261205a"></script>
+<script src="app.js?v=20261205b"></script>
 </body>
 </html>

@@ -774,6 +774,109 @@ const PRESETS = [{
     return { extra, blocked, full };
   }
 }];
+// ================= 🖼 預約海報（跟「12 月可預約時段」那張一樣的樣式）=================
+const POSTER = { W: 1080, H: 1350 };
+let posterAssets = null, posterURL = "";
+async function posterLoad() {
+  if (posterAssets) return posterAssets;
+  const font = async (name, file) => { try { const f = new FontFace(name, `url(../${file})`); await f.load(); document.fonts.add(f); } catch (e) { console.warn(e); } };
+  const img = new Image(); img.src = "../yura-background.jpg";
+  await Promise.all([font("ChenYuluoyan", "ChenYuluoyan.woff2"), font("Iansui", "Iansui.woff2"), img.decode().catch(() => {})]);
+  return (posterAssets = { img });
+}
+// 某個月每天的時段：每週固定＋加開－封鎖；有人預約、標約滿的劃掉
+function posterMonthData(ym) {
+  const c = cfg(), [y, m] = ym.split("-").map(Number), n = new Date(y, m, 0).getDate();
+  const booked = {};
+  DB.bookings.forEach(b => { const k = takenKeyOf(b); if (k) { const [d, t] = k.split("_"); (booked[d] ||= new Set()).add(t); } });
+  const days = [];
+  for (let d = 1; d <= n; d++) {
+    const ds = `${ym}-${pad(d)}`, wd = new Date(y, m - 1, d).getDay();
+    if (c.closed[ds]) { days.push({ d, ds, wd, closed: true, times: [] }); continue; }
+    const blocked = c.blocked[ds] || [], bk = booked[ds] || new Set(), full = new Set([...((c.full || {})[ds] || []), ...bk]);
+    const base = [...(c.weekly[wd] || []), ...(c.extra[ds] || [])].filter(t => !blocked.includes(t));
+    const all = sortT([...base, ...bk]); // 有人預約的時間就算不在固定時段裡，也劃掉顯示
+    days.push({ d, ds, wd, times: all.map(t => ({ t, x: full.has(t) })) });
+  }
+  return { y, m, first: new Date(y, m - 1, 1).getDay(), days, wk: (c.weekly[1] || []), we: (c.weekly[6] || c.weekly[0] || []) };
+}
+async function drawPoster(ym, fade) {
+  const { img } = await posterLoad(), D = posterMonthData(ym), { W, H } = POSTER;
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
+  const INK = "#314863", TEXT = "#4b647d", MUTED = "#7d8ea0", PINK = "#d79a82", PINK2 = "#cd876d";
+  // 背景：照片鋪滿＋一層淡粉
+  if (img.naturalWidth) { const s = Math.max(W / img.naturalWidth, H / img.naturalHeight), iw = img.naturalWidth * s, ih = img.naturalHeight * s; g.drawImage(img, (W - iw) / 2, (H - ih) / 2, iw, ih); }
+  const ov = g.createLinearGradient(0, 0, 0, H); ov.addColorStop(0, "rgba(255,244,238,.80)"); ov.addColorStop(1, "rgba(255,246,240,.84)"); g.fillStyle = ov; g.fillRect(0, 0, W, H);
+  // 標題
+  g.textBaseline = "middle"; g.textAlign = "left";
+  g.font = '40px "ChenYuluoyan"'; const w1 = g.measureText("寵物溝通師").width; g.font = '56px "ChenYuluoyan"'; const w2 = g.measureText("Yura").width;
+  let x0 = (W - w1 - 10 - w2) / 2;
+  g.fillStyle = INK; g.strokeStyle = INK; g.lineWidth = .8; g.font = '40px "ChenYuluoyan"'; g.fillText("寵物溝通師", x0, 80); g.strokeText("寵物溝通師", x0, 80);
+  g.fillStyle = PINK; g.font = '56px "ChenYuluoyan"'; g.fillText("Yura", x0 + w1 + 10, 74);
+  g.textAlign = "center"; g.fillStyle = INK; g.lineWidth = 1.2; g.font = '76px "ChenYuluoyan"';
+  const title = `${D.m} 月可預約時段`; g.fillText(title, W / 2, 150); g.strokeText(title, W / 2, 150);
+  const dv = g.createLinearGradient(W / 2 - 80, 0, W / 2 + 80, 0); dv.addColorStop(0, "rgba(215,154,130,0)"); dv.addColorStop(.5, PINK); dv.addColorStop(1, "rgba(215,154,130,0)");
+  g.fillStyle = dv; g.fillRect(W / 2 - 80, 204, 160, 3);
+  // 白色大框
+  const BX = 52, BY = 226, BW = W - 104, BB = 1138;
+  g.save(); g.shadowColor = "rgba(120,92,72,.12)"; g.shadowBlur = 40; g.shadowOffsetY = 18;
+  g.fillStyle = "rgba(255,250,246,.93)"; g.beginPath(); g.roundRect(BX, BY, BW, BB - BY, 32); g.fill(); g.restore();
+  // 星期
+  const IX = BX + 18, IW = BW - 36, GAP = 7, CW = (IW - GAP * 6) / 7;
+  g.font = 'bold 24px "Iansui"'; ["日", "一", "二", "三", "四", "五", "六"].forEach((t, i) => { g.fillStyle = i === 0 || i === 6 ? PINK2 : MUTED; g.fillText(t, IX + i * (CW + GAP) + CW / 2, 258); });
+  // 格子
+  const rows = Math.ceil((D.first + D.days.length) / 7), GT = 276, GB = BB - 18, RG = 8, CH = (GB - GT - RG * (rows - 1)) / rows;
+  const today = todayStr();
+  D.days.forEach((d, i) => {
+    const p = D.first + i, col = p % 7, row = Math.floor(p / 7), x = IX + col * (CW + GAP), y = GT + row * (CH + RG), we = col === 0 || col === 6;
+    g.save(); if (fade && d.ds < today) g.globalAlpha = .32;
+    g.fillStyle = we ? "#fff6f0" : "#fff"; g.strokeStyle = "rgba(215,154,130,.25)"; g.lineWidth = 1;
+    g.beginPath(); g.roundRect(x + .5, y + .5, CW - 1, CH - 1, 16); g.fill(); g.stroke();
+    const six = rows > 5, dy = six ? 17 : 21, ty0 = six ? 39 : 48; // 6 排的月份格子比較矮，字往上收一點
+    g.textAlign = "center"; g.fillStyle = INK; g.font = `bold ${six ? 20 : 23}px "Iansui"`; g.fillText(String(d.d), x + CW / 2, y + dy);
+    if (d.closed) { g.fillStyle = MUTED; g.font = '18px "Iansui"'; g.fillText("公休", x + CW / 2, y + ty0 + 2); }
+    else if (!(fade && d.ds < today)) {
+      const n = d.times.length, step = n ? Math.min(24.5, (CH - ty0 - 4) / n) : 0, fs = step < 19 ? 16 : step < 22 ? 17 : 18;
+      d.times.forEach((t, j) => {
+        const ty = y + ty0 + j * step;
+        g.font = `${we && !t.x ? "bold " : ""}${fs}px "Iansui"`; g.fillStyle = t.x ? "#b9bfca" : we ? PINK2 : TEXT;
+        g.fillText(t.t, x + CW / 2, ty);
+        if (t.x) { const tw = g.measureText(t.t).width; g.fillRect(x + CW / 2 - tw / 2, ty, tw, 2); }
+      });
+    }
+    g.restore();
+  });
+  // 下面的說明
+  g.textAlign = "left"; g.font = '22px "Iansui"';
+  const line = (y, parts) => { g.fillStyle = PINK; g.fillText("✦", 62, y); let x = 92; parts.forEach(([t, st]) => { g.font = `${st === "b" ? "bold " : ""}22px "Iansui"`; g.fillStyle = st === "b" ? INK : st === "x" ? "#b9bfca" : TEXT; g.fillText(t, x, y); const tw = g.measureText(t).width; if (st === "x") g.fillRect(x, y, tw, 2); x += tw; }); };
+  line(1172, [["平日", "b"], [` ${D.wk.join("・")}　`, ""], ["週末", "b"], [` ${D.we.join("・")}`, ""]]);
+  line(1208, [["時段先約先排，", ""], ["劃掉的時間", "x"], ["是已經有人預約了", ""]]);
+  g.font = '25px "Iansui"'; g.fillStyle = MUTED; g.fillText("線上預約・選時段・傳到 LINE", 52, 1298);
+  g.textAlign = "right"; g.font = 'bold 25px "Iansui"'; g.fillStyle = PINK2; g.fillText("yura-pet.github.io/yura-pet", W - 52, 1298);
+  return cv;
+}
+const posterDlg = $("#posterDlg");
+async function renderPosterPreview() {
+  const ym = $("#posterMonth").value; $("#posterBox").innerHTML = `<div class="empty">畫圖中…（第一次要載入字體，會比較久）</div>`;
+  const cv = await drawPoster(ym, $("#posterFade").checked);
+  posterURL = cv.toDataURL("image/png");
+  $("#posterBox").innerHTML = `<img src="${posterURL}" alt="${+ym.slice(5)} 月可預約時段">`;
+}
+$("#posterOpen").onclick = () => {
+  const d = new Date(), opts = [0, 1, 2, 3].map(k => { const t = new Date(d.getFullYear(), d.getMonth() + k, 1); return `${t.getFullYear()}-${pad(t.getMonth() + 1)}`; });
+  $("#posterMonth").innerHTML = opts.map(v => `<option value="${v}">${+v.slice(0, 4)} 年 ${+v.slice(5)} 月</option>`).join("");
+  $("#posterFade").checked = false;
+  posterDlg.showModal(); renderPosterPreview().catch(e => { $("#posterBox").innerHTML = `<div class="empty">畫圖失敗：${esc(e.message)}</div>`; });
+};
+$("#posterMonth").onchange = $("#posterFade").onchange = () => renderPosterPreview().catch(e => toast(e.message));
+$("#posterForm").onsubmit = e => e.preventDefault();
+$("#posterDl").onclick = async () => {
+  if (!posterURL) return;
+  const blob = await (await fetch(posterURL)).blob(), url = URL.createObjectURL(blob);
+  const a = document.createElement("a"); a.href = url; a.download = `yura-${$("#posterMonth").value}.png`; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+};
+
 function renderPresets() {
   const box = $("#presetBox"); if (!box) return;
   const done = cfg().presets || {};
