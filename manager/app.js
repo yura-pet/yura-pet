@@ -751,6 +751,14 @@ const timeSelect = (attrs, exclude = [], label = "＋ 加時段") =>
 
 // ---- 一鍵套用的時段設定（Yura 交代的調整）----
 const PRESETS = [{
+  id: "2026-12-17-a", title: "12/17（四）晚上不開",
+  lines: ["12/17 的 19:00、20:00 拿掉（客人選不到，海報上也不會出現）"],
+  apply: c => {
+    const d = "2026-12-17", blocked = { ...c.blocked };
+    blocked[d] = sortT([...(blocked[d] || []), "19:00", "20:00"]);
+    return { blocked };
+  }
+}, {
   id: "2026-12-07-no11", title: "從今天起關掉早上 11:00",
   lines: ["每週固定時段：週一到週四的 11:00 拿掉", "今天以後加開或標約滿的 11:00 也一起拿掉（例如每週五）", "以後網站、預約海報都不會再出現 11:00"],
   apply: c => {
