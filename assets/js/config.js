@@ -26,7 +26,7 @@ export const CONFIG = {
     lineId: "@052mhzeh",               // LINE 官方帳號 ID（用來自動帶入預約資料）
     bookingOpen: true,
     // 固定開放的預約時段：平日（一～五）和週末（六、日）
-    weekdayTimes: ["11:00", "14:00", "15:00", "19:00", "20:00"],
+    weekdayTimes: ["14:00", "15:00", "19:00", "20:00"], // 2026/12/7 起不開早上 11:00
     weekendTimes: ["19:00", "20:00"],
     // 個別星期幾的固定時段（0 = 週日 … 5 = 週五）：週五 15:00 以後才開放
     weekdayOverride: {

@@ -19,7 +19,7 @@ const SERVICES = [
   "似顏繪｜手繪", "其他"
 ];
 const STATUS = { pending: "待確認", booked: "已預約", done: "已完成", cancelled: "已取消" };
-const WD5 = ["11:00", "14:00", "15:00", "19:00", "20:00"], WE2 = ["19:00", "20:00"];
+const WD5 = ["14:00", "15:00", "19:00", "20:00"], WE2 = ["19:00", "20:00"];
 let DEFAULT_CFG = { id: "config01", weekly: { 0: WE2, 1: WD5, 2: WD5, 3: WD5, 4: WD5, 5: ["15:00", "19:00", "20:00"], 6: WE2 }, closed: {}, extra: {}, blocked: {}, full: {} };
 // 從網站設定檔（config.js）帶入時段，前台和後台用同一份
 function cfgFromSite(C) {
@@ -751,6 +751,16 @@ const timeSelect = (attrs, exclude = [], label = "＋ 加時段") =>
 
 // ---- 一鍵套用的時段設定（Yura 交代的調整）----
 const PRESETS = [{
+  id: "2026-12-07-no11", title: "從今天起關掉早上 11:00",
+  lines: ["每週固定時段：週一到週四的 11:00 拿掉", "今天以後加開或標約滿的 11:00 也一起拿掉（例如每週五）", "以後網站、預約海報都不會再出現 11:00"],
+  apply: c => {
+    const t = todayStr(), weekly = {}, extra = { ...c.extra }, full = { ...(c.full || {}) };
+    Object.keys(c.weekly).forEach(k => weekly[k] = (c.weekly[k] || []).filter(x => x !== "11:00"));
+    Object.keys(extra).forEach(d => { if (d >= t) extra[d] = extra[d].filter(x => x !== "11:00"); });
+    Object.keys(full).forEach(d => { if (d >= t) full[d] = full[d].filter(x => x !== "11:00"); });
+    return { weekly, extra, full };
+  }
+}, {
   id: "2026-12-01-a", title: "明天 12/1（二）時段調整",
   lines: ["11:00、14:00 顯示已約滿", "加開晚上 18:30"],
   apply: c => {
