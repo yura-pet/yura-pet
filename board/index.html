@@ -19,7 +19,7 @@
 --line:light-dark(rgba(139,111,202,.22),rgba(255,255,255,.13));--field:light-dark(#ffffff,rgba(20,14,34,.6));
 --accent:light-dark(#8b6fca,#b9a2f0);--deep:light-dark(#6c51ab,#cdb9ff);--psoft:light-dark(#efe8fc,#3b2d5c);
 --red:light-dark(#c95d6a,#ff8a98);--ok:light-dark(#4f9a78,#7fd6ad);
---c1:#8b6fca;--c2:#e5b93a;--c3:#5b7fc7;--c4:#4f9a78}
+--c1:#8b6fca;--c2:#e5b93a;--c3:#5b7fc7;--c4:#4f9a78;--c5:#d9799b;--c6:#3fa3b5}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:72px}
@@ -305,7 +305,7 @@ details summary{cursor:pointer;color:var(--soft);padding:8px 0;min-height:44px;d
 
 <script type="module">
 {
-const CATS=[["寵物溝通","var(--c1)"],["似顏繪","var(--c2)"],["自媒體・課程","var(--c3)"],["其他安排","var(--c4)"]];
+const CATS=[["寵物溝通","var(--c1)"],["似顏繪","var(--c2)"],["自媒體經營","var(--c3)"],["溝通課程","var(--c5)"],["自媒體課程","var(--c6)"],["其他安排","var(--c4)"]];
 const STAGES=["洽談中","確定合作","製作中","已交稿","結案"];
 const CHANS=["IG","LINE","Gmail","電話","其他"];
 const FORGET=[["回訊息","IG"],["繳費",""],["交作業",""]];
@@ -332,8 +332,18 @@ const md=s=>{if(!s)return"";const d=pd(s);return (d.getMonth()+1)+"月"+d.getDat
 const mds=s=>{if(!s)return"";const d=pd(s);return (d.getMonth()+1)+"/"+d.getDate()};
 const money=n=>"NT$"+Number(n||0).toLocaleString("zh-TW");
 const uid=()=>"x"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const catColor=c=>(CATS.find(x=>x[0]===c)||CATS[3])[1];
-const cat=x=>CATS.some(c=>c[0]===x.category)?x.category:x.category==="課程規劃"?"自媒體・課程":"其他安排";
+const catColor=c=>(CATS.find(x=>x[0]===c)||CATS[CATS.length-1])[1];
+/* 分類：自媒體經營（拍片、剪片、發片、限動）／溝通課程（Luna老師）／自媒體課程（天使傳聲機） */
+function guessCat(title,kind){
+  const t=String(title||"");
+  if(/天使傳聲機/.test(t))return "自媒體課程";
+  if(/新秘|文定|婚/.test(t))return "其他安排";
+  if(/整理案例|案例|溝通・|溝通紀錄/.test(t))return "寵物溝通";
+  if(/限動|Reel|影片|拍片|剪片|發片|貼文|直播|音效|配樂|IG/i.test(t))return "自媒體經營";
+  if(/Luna|露娜|陸安|問道|說明會|課/.test(t))return "溝通課程";
+  return kind==="talk"?"寵物溝通":kind==="art"?"似顏繪":kind==="work"?"自媒體經營":"其他安排";
+}
+const cat=x=>CATS.some(c=>c[0]===x.category)?x.category:guessCat(x.title||((x.contact?x.contact+"｜":"")+(x.what||"")),x.kind);
 const ttl=t=>(t.contact?t.contact+"｜":"")+(t.what||"（未命名）");
 
 let items=new Map(), mode="loading", db=null, base="", view="home", calMonth=null, selDate=today(), chanFilter="全部", dirty=false, carried=false, lastDay=today();
@@ -342,14 +352,14 @@ let items=new Map(), mode="loading", db=null, base="", view="home", calMonth=nul
 /* ---------- 資料：自己的事存在 Firebase 的 plans（跟行程表共用）；後台的預約和似顏繪只讀 ---------- */
 let F=null,CFG=null,RAW=new Map(),BOOK=[],ARTS=[],SLOTCFG=null,TAKEN=new Set(),caseTag="",caseQ="",CASES={};
 const hm=t=>{const m=String(t||"").match(/^(\d{1,2})[:：](\d{2})/);return m?pad(+m[1])+":"+m[2]:""};
-const KCAT={talk:"寵物溝通",art:"似顏繪",work:"自媒體・課程",course:"自媒體・課程"};
-const catKind=(c,pk)=>c==="寵物溝通"?"talk":c==="似顏繪"?"art":c==="自媒體・課程"?"work":(pk==="big"||pk==="life"?pk:"life");
+const KCAT={talk:"寵物溝通",art:"似顏繪",work:"自媒體經營",course:"溝通課程"};
+const catKind=(c,pk)=>c==="寵物溝通"?"talk":c==="似顏繪"?"art":(c==="自媒體經營"||c==="溝通課程"||c==="自媒體課程")?"work":(pk==="big"||pk==="life"?pk:"life");
 const occurs=(p,day)=>{if(!p.date)return false;if(!p.repeat)return p.date===day;if(day<p.date||(p.until&&day>p.until)||(p.skip||{})[day])return false;
   if(p.repeat==="daily"||p.repeat==="range")return true;if(p.repeat==="weekly")return(p.wd||[]).map(Number).includes(pd(day).getDay());if(p.repeat==="monthly")return pd(day).getDate()===pd(p.date).getDate();return false};
 function taskFrom(p){
   let contact=p.contact,what=p.what;
   if(contact===undefined&&what===undefined){const t=String(p.title||"");const i=t.search(/[｜|]/);contact=i>0?t.slice(0,i).trim():"";what=i>0?t.slice(i+1).trim():t}
-  return {kind:"task",id:p.id,contact:contact||"",what:what||"",channel:p.channel||"",category:CATS.some(c=>c[0]===p.category)?p.category:(KCAT[p.kind]||(p.category==="課程規劃"?"自媒體・課程":"其他安排")),
+  return {kind:"task",id:p.id,contact:contact||"",what:what||"",channel:p.channel||"",category:CATS.some(c=>c[0]===p.category)?p.category:guessCat(p.title,p.kind),
     date:p.date||"",time:hm(p.time),ttext:hm(p.time)?"":(p.time||""),note:p.note||"",done:!!p.done,income:p.income||0,receivable:!!p.receivable,carriedFrom:p.carriedFrom||"",big:p.kind==="big",createdAt:p.createdAt||0}
 }
 function rangeDays(){const t=today();let a=addDays(t,-21),b=addDays(t,70);if(calMonth){const s=ds(new Date(calMonth[0],calMonth[1],1));const e=ds(new Date(calMonth[0],calMonth[1]+1,0));if(addDays(s,-7)<a)a=addDays(s,-7);if(addDays(e,7)>b)b=addDays(e,7)}return[a,b]}
@@ -759,7 +769,7 @@ const OLD=[
  ["2026-12-06","","art","畫太子（電繪）・繼續畫","早上 11:00 去看烏冬，回來再畫"],
  ["2026-12-07","","art","太子還沒畫完的話，今天補","早上 11:00 找亮亮吃飯，晚上 7 點有溝通，下午畫"],
  ["2026-12-08","","art","太子最後期限，一定要畫完",""],
- ["2026-12-08","20:00","work","跟新秘溝通 1/23 的專訪",""],
+ ["2026-12-08","20:00","life","跟新秘溝通 1/23 的專訪",""],
  ["2026-12-09","","art","畫似顏繪・潘海膽（手繪）","照片已收到，框：大一點的框｜壓克力胡桃木。一天只畫一張"],
  ["2026-12-09","","work","整理案例・開始","整理不完沒關係，12/10、12/11 繼續"],
  ["2026-12-10","","work","整理案例・繼續",""],
@@ -782,7 +792,7 @@ function oldPlans(){
     const contact="",what=title;
     if(kind==="talk"&&BOOK.some(b=>!b.deletedAt&&b.date===date&&b.status!=="cancelled"))continue; // 後台已經有這筆預約
     if(have.some(p=>(o.repeat?!!p.repeat:p.date===date)&&norm(p.title)===norm(title)))continue;
-    const cat=KCAT[kind]||"其他安排",past=!o.repeat&&date<t;
+    const cat=guessCat(title,kind),past=!o.repeat&&date<t;
     out.push({id:"old"+now.toString(36)+(n++),title,contact,what,channel:"",category:cat,kind,date,time,note,todo:!hm(time),done:past,doneAt:past?now:0,
       repeat:o.repeat||"",wd:o.wd||[],until:o.until||"",createdAt:now,updatedAt:now,from:"原本的行程表"});
   }
