@@ -217,7 +217,7 @@ details summary{cursor:pointer;color:var(--soft);padding:8px 0;min-height:44px;d
   <section class="view" id="v-home">
     <div class="hello" id="hello">你好</div>
     <p class="sub" id="todayStr"></p>
-    <div id="importBox"></div>
+    <div id="importBox"></div><div id="fixBox"></div>
     <div id="homeAlerts"></div>
     <div class="card" style="margin-bottom:16px">
       <h2>常忘記的事 <span class="small muted" id="fgCount"></span></h2>
@@ -475,7 +475,7 @@ function rHome(){
     return `<div class="wd ${day===t?"today":""}"><div class="blocks">${ts.sort((a,b)=>b.done-a.done).map(x=>`<span class="blk ${x.done?"on":""}" title="${esc(ttl(x))}"></span>`).join("")}</div><span class="lb">${WK[(i+1)%7]}</span><span class="lb">${n}/${ts.length}</span></div>`}).join("");
   $("#weekNum").textContent=`完成 ${dn} / ${tot}`;
   $("#weekBar").style.width=tot?Math.round(dn/tot*100)+"%":"0";
-  renderImport();renderSlots();
+  renderImport();renderFix();renderSlots();
   const np=all("pending").filter(p=>!p.skipped);
   const due=all("case").filter(c=>c.stage<4&&c.due&&diff(t,c.due)<=7);
   $("#homePending").innerHTML=`<h2>等妳處理</h2>
@@ -657,6 +657,8 @@ document.addEventListener("click",e=>{
   if(a==="unskip"){put({...items.get(id),skipped:false});render(true);return}
   if(a==="skipDay"){skipDay(id);closeModal();render(true);toast("這天刪掉了");return}
   if(a==="doImport")return doImport(g);
+  if(a==="doFix")return doFix(g);
+  if(a==="noFix"){const d={id:"meta_fix_carousel",type:"meta",data:{skipped:true},updatedAt:Date.now()};RAW.set(d.id,d);write(d.id,d);render(true);return}
   if(a==="noImport"){const d={id:"meta_import_old",type:"meta",data:{skipped:true},updatedAt:Date.now()};RAW.set(d.id,d);write(d.id,d);render(true);return}
   if(a==="delp"||a==="delr"||a==="delTask"||a==="delCase"){del(id);closeModal();render(true);toast("已刪除");return}
   if(a==="paid"){put({...items.get(id),paid:true,paidAt:today()});render(true);toast("已結清");return}
@@ -747,6 +749,44 @@ function roModal(t){
     <div class="mfoot"><a class="sm" href="../manager/" style="align-self:center;color:var(--deep)">打開後台</a><button type="button" data-act="close">關閉</button></div>`);
 }
 
+/* ---------- 發片改成每天一篇輪播貼文（12/12 妳說的）---------- */
+const CAROUSEL=[
+ ["2026-12-13","發片","work","發輪播貼文 1・貓咪亂尿",""],
+ ["2026-12-14","發片","work","發輪播貼文 2",""],
+ ["2026-12-15","發片","work","發輪播貼文 3",""],
+ ["2026-12-16","發片","work","發輪播貼文 4",""]
+];
+const isOldVideo=p=>!p.type&&/訪綱影片|發(1|一)支(自己的)?影片/.test(String(p.title||"").replace(/\s/g,""));
+function fixPlan(){
+  const t=today(),now=Date.now(),plans=[...RAW.values()];
+  const dels=plans.filter(isOldVideo).map(p=>p.id);
+  const adds=RAW.has("meta_import_old")?CAROUSEL.filter(([d,,,ti])=>!plans.some(p=>!p.type&&p.date===d&&norm(p.title)===norm(ti))).map(([date,time,kind,title,note],i)=>
+    ({id:"crs"+now.toString(36)+i,title,contact:"",what:title,channel:"",category:"自媒體經營",kind,date,time,note,todo:true,done:false,doneAt:0,repeat:"",wd:[],until:"",createdAt:now,updatedAt:now})):[];
+  return {dels,adds};
+}
+function renderFix(){
+  const box=$("#fixBox");if(!box)return;
+  if(RAW.has("meta_fix_carousel")||!F){box.innerHTML="";return}
+  const {dels,adds}=fixPlan();
+  if(!dels.length&&!adds.length){box.innerHTML="";return}
+  const parts=[];
+  if(dels.length)parts.push(`刪掉「訪綱影片」和「發一支影片」的行程（${dels.length} 筆，含每天重複的）`);
+  if(adds.length)parts.push(`加上輪播貼文 1 到 4，12/13 是貓咪亂尿`);
+  box.innerHTML=`<div class="card" style="margin-bottom:16px"><h2>發片改成每天一篇輪播貼文</h2>
+    <p class="small" style="margin:0 0 10px">按「套用」會${parts.join("，並")}。刪掉的拿不回來。</p>
+    <div class="row"><button class="pri" data-act="doFix">套用</button><button class="sm ghost" data-act="noFix">不用了</button></div></div>`;
+}
+async function doFix(btn){
+  const {dels,adds}=fixPlan();btn.disabled=true;btn.textContent="套用中…";
+  try{
+    const b=F.fs.writeBatch(F.db);
+    dels.forEach(id=>b.delete(F.fs.doc(F.db,"plans",id)));
+    adds.forEach(p=>b.set(F.fs.doc(F.db,"plans",p.id),p));
+    const meta={id:"meta_fix_carousel",type:"meta",data:{deleted:dels.length,added:adds.length,at:today()},updatedAt:Date.now()};b.set(F.fs.doc(F.db,"plans",meta.id),meta);
+    await b.commit();dels.forEach(id=>RAW.delete(id));adds.forEach(p=>RAW.set(p.id,p));RAW.set(meta.id,meta);rebuild();render(true);toast("改好了");
+  }catch(e){console.error(e);btn.disabled=false;btn.textContent="套用";toast(e.code==="permission-denied"?"沒有權限，請用後台帳號登入":"沒改成功，請再試一次")}
+}
+
 /* ---------- 把原本「Yura 行程表」的行程放進來（只做一次）---------- */
 const OLD=[
  ["2026-12-01","起床後","work","發 9 則限動（Luna 十天活動）","照限動排程頁的順序，起床後發第 1 則",{repeat:"range",until:"2026-12-10"}],
@@ -781,8 +821,7 @@ const OLD=[
  ["2027-05-05","","big","記得祝姐姐生日快樂",""],["2027-10-30","","big","記得祝親弟生日快樂",""],
  ["2027-03-20","","big","Kiyo 生日・記得幫牠做點事",""],["2027-04-20","","big","suchan 生日・記得幫牠做點事",""],
  ["2026-12-04","拍片","work","拍 Reels","",{repeat:"weekly",wd:[2,4,6]}],
- ["2026-12-04","發片","work","發 1 支自己的影片","",{repeat:"daily"}],
- ["2026-12-04","發片","work","發 1 支訪綱影片","",{repeat:"daily"}]
+ ...CAROUSEL
 ];
 const norm=x=>String(x||"").replace(/[\s・｜|（）()，,]/g,"");
 function oldPlans(){
