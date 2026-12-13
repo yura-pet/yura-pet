@@ -186,6 +186,12 @@ details summary{cursor:pointer;color:var(--soft);padding:8px 0;min-height:44px;d
 .case .tg i{font-style:normal;font-size:12px;background:var(--psoft);color:var(--deep);border-radius:999px;padding:1px 8px}
 .artrow{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;padding:10px 4px;border-bottom:1px solid var(--line)}
 .artrow:last-child{border-bottom:0}
+.statrow{width:100%;display:grid;grid-template-columns:minmax(0,7.5em) minmax(0,1fr) 2.5em;gap:10px;align-items:center;min-height:36px;padding:4px 8px;border-radius:12px;background:transparent;border:1px solid transparent;font-weight:400;text-align:left;color:var(--ink)}
+.statrow[data-act=""]{cursor:default}
+.statrow.on{background:var(--psoft);border-color:var(--accent)}
+.statrow .bar{height:10px}.statrow b{text-align:right}
+.strow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line)}
+.strow:last-child{border-bottom:0}
 .artrow small{color:var(--soft)}
 .qa{border-top:1px dashed var(--line);padding:8px 0}
 .qa p,.ro p{margin:2px 0}
@@ -271,9 +277,10 @@ details summary{cursor:pointer;color:var(--soft);padding:8px 0;min-height:44px;d
     <div class="cats" id="catGrid"></div>
   </section>
 
-  <section class="view" id="v-course">
+  <section class="view" id="v-board">
+    <div class="grid g2" id="statBox" style="margin-bottom:16px"></div>
     <div class="row" style="justify-content:space-between;margin-bottom:12px">
-      <p class="small muted" style="margin:0">一門課一張卡，每一堂上完就打勾，進度條會跟著走。</p>
+      <h2 style="margin:0">課程進度</h2>
       <button class="sm pri" data-act="newCourse">＋ 新增課程</button>
     </div>
     <div class="grid g2" id="courseBox"></div>
@@ -316,7 +323,7 @@ const VIEWS=[
  ["pending","新想法",'<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>'],
  ["calendar","行事曆",'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>'],
  ["category","分類",'<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>'],
- ["course","課程",'<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M9 8h7M9 12h5"/>'],
+ ["board","看板",'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'],
  ["cases","案例",'<circle cx="12" cy="15.5" r="3.6"/><circle cx="5.5" cy="10" r="1.9"/><circle cx="9.5" cy="5.8" r="1.9"/><circle cx="14.5" cy="5.8" r="1.9"/><circle cx="18.5" cy="10" r="1.9"/>'],
  ["money","待收款",'<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18"/><circle cx="16" cy="14.5" r="1.5"/>']
 ];
@@ -432,7 +439,7 @@ function render(force){
   dirty=false;
   fillChans();
   renderDock();
-  ({home:rHome,pending:rPending,calendar:rCal,category:rCat,course:rCourse,cases:rCases,money:rMoney})[view]();
+  ({home:rHome,pending:rPending,calendar:rCal,category:rCat,board:rBoard,cases:rCases,money:rMoney})[view]();
 }
 function renderDock(){
   const nAl=alertsRecv().length;const nP=all("pending").filter(p=>!p.skipped).length;
@@ -480,7 +487,7 @@ function rHome(){
   const crs=all("course").sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
   $("#homePending").innerHTML=`<h2>等妳處理</h2>
     <div class="task"><div class="tbody" data-nav="pending"><div class="tt">${np.length?`${np.length} 個新的想法`:"還沒有新的想法"}</div><div class="meta">想到什麼先記下來，要做再排進行事曆</div></div></div>
-    <div class="task"><div class="tbody" data-nav="course"><div class="tt">課程進度</div><div class="meta">${crs.length?crs.slice(0,3).map(c=>{const[d,n]=cProg(c);return esc(c.name)+" "+d+"/"+n}).join("・"):"還沒放課程，按這裡新增"}</div></div></div>`;
+    <div class="task"><div class="tbody" data-nav="board"><div class="tt">課程進度</div><div class="meta">${crs.length?crs.slice(0,3).map(c=>{const[d,n]=cProg(c);return esc(c.name)+" "+d+"/"+n}).join("・"):"還沒放課程，按這裡新增"}</div></div></div>`;
 }
 function rPending(){
   const ps=all("pending").filter(p=>!p.skipped).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
@@ -531,19 +538,6 @@ function rCat(){
     ${open.length?open.slice(0,8).map(x=>taskRow(x,{showDate:true})).join(""):`<div class="empty">沒有未完成的事。</div>`}
     ${open.length>8?`<div class="small muted">還有 ${open.length-8} 件，可以到行事曆看</div>`:""}
     <button class="sm" style="margin-top:8px" data-act="newTask" data-cat="${c}">＋ 新增${c}</button></div>`}).join("");
-}
-function rBoard(){
-  const t=today();const cs=all("case");
-  $("#board").innerHTML=STAGES.map((s,i)=>{const col=cs.filter(c=>(c.stage||0)===i).sort((a,b)=>(a.due||"9")<(b.due||"9")?-1:1);
-    return `<div class="col"><h3>${s}<span class="muted">${col.length}</span></h3>${col.map(c=>{
-      const left=c.due?diff(t,c.due):null;const hot=i<4&&left!==null&&left<=7;
-      const dueTxt=c.due?(left<0?`已過截止日 ${-left} 天（${mds(c.due)}）`:left===0?`今天截止`:`截止 ${mds(c.due)}・剩 ${left} 天`):"沒有截止日";
-      return `<div class="kc ${hot?"hot":""}"><div class="kt" data-ecase="${c.id}">${esc(c.title||"（未命名案子）")}</div>
-      ${c.contact?`<div class="small muted">${esc(c.contact)}</div>`:""}
-      <div class="row small"><span class="tag"><span class="dot" style="background:${catColor(cat(c))}"></span>${esc(cat(c))}</span></div>
-      <div class="money">${c.amount?money(c.amount):"金額未定"}${c.share?`・分潤 ${esc(c.share)}`:""}</div>
-      <div class="small due ${hot?"hotx":""}">${dueTxt}</div>
-      <div class="arrows"><button data-mv="${c.id}" data-d="-1" ${i===0?"disabled style='opacity:.3'":""} aria-label="移到上一步">←</button><button class="sm" data-ecase="${c.id}">編輯</button><button data-mv="${c.id}" data-d="1" ${i===4?"disabled style='opacity:.3'":""} aria-label="移到下一步">→</button></div></div>`}).join("")||`<div class="empty small">還沒有案子</div>`}</div>`}).join("");
 }
 function rMoney(){
   const t=today();const rs=all("recv");const un=rs.filter(r=>!r.paid);
@@ -615,6 +609,80 @@ function caseModal(c){
     <div class="mfoot">${!isNew?`<button type="button" class="ghost danger left" data-act="delCase" data-id="${c.id}">刪除</button>`:""}<button type="button" data-act="close">取消</button><button class="pri" type="submit">儲存</button></div></form>`);
   $("#mf").onsubmit=e=>{e.preventDefault();put({...c,title:val("title"),contact:val("contact"),category:val("category"),amount:Number(val("amount"))||0,share:val("share"),due:val("due"),stage:Number(val("stage")),note:val("note")});closeModal();render();toast("已儲存")};
 }
+/* ---------- 看板：溝通統計、行為細分、回頭客、似顏繪統計（只讀後台，手動改分類存在 plans） ---------- */
+const REASONS=["行為問題","一般溝通","離世溝通","找寵"];
+const BEH=[["亂尿・亂便",/亂尿|尿尿|噴尿|尿在|亂便|大便|便便|排泄|貓砂|砂盆|上廁所/],["一直叫",/一直叫|亂叫|夜叫|半夜叫|吠|吼|叫個不停|很吵/],["不吃飯・挑食",/不吃|挑食|食慾|吃很少|絕食/],
+ ["多寵相處・打架",/打架|吃醋|新成員|欺負|互咬|爭寵|不合|處不好|處不來|處得不好/],["攻擊・咬人",/咬人|攻擊|哈氣|抓人|很兇|會兇/],["破壞・亂抓",/破壞|亂抓|咬東西|拆家|抓沙發/],["分離焦慮・黏人",/分離|焦慮|黏人|自己在家/]];
+const BEH_OTHER="其他行為";
+let stR="",stK="";
+const isArtOnly=b=>/似顏繪委託/.test(b.service||"");
+const bHay=b=>{const r=b.record||{};return[b.note,r.summary,r.background,r.quote,...(r.tags||[]),...(r.items||[]).map(x=>[x.q,x.a].join(" "))].join(" ")};
+function autoStat(b){
+  const sv=b.service||"",h=bHay(b);
+  if(/離世/.test(sv)||(!/一般|找寵/.test(sv)&&/離世|往生|過世|彩虹橋/.test(h)))return{reason:"離世溝通",kinds:[]};
+  if(/找寵|走失|協尋/.test(sv)||(!/一般|離世/.test(sv)&&/走失|找寵|協尋/.test(h)))return{reason:"找寵",kinds:[]};
+  const kinds=BEH.filter(([,re])=>re.test(h)).map(x=>x[0]);
+  return kinds.length?{reason:"行為問題",kinds}:{reason:"一般溝通",kinds:[]};
+}
+function statOf(b){const f=items.get("sf_"+b.id);if(f&&f.reason)return{reason:f.reason,kinds:f.reason==="行為問題"?(f.kinds&&f.kinds.length?f.kinds:[BEH_OTHER]):[],manual:true};const a=autoStat(b);return{...a,manual:false}}
+let NAMEKEY={};
+const rawKey=x=>x.customerId?"c:"+x.customerId:/@/.test(x.contact||"")?"e:"+String(x.contact).trim().toLowerCase():"";
+const custKey=x=>rawKey(x)||NAMEKEY[String(x.customerName||"").trim()]||"n:"+String(x.customerName||"").trim();
+function visitNo(){
+  NAMEKEY={};BOOK.forEach(b=>{const k=rawKey(b),n=String(b.customerName||"").trim();if(k&&n&&!NAMEKEY[n])NAMEKEY[n]=k});
+  const m={},cnt={},list=BOOK.filter(b=>!b.deletedAt&&b.status!=="cancelled"&&/^\d{4}-\d{2}-\d{2}$/.test(b.date||"")&&!isArtOnly(b)).sort((a,b)=>(a.date+(a.time||"")).localeCompare(b.date+(b.time||"")));
+  list.forEach(b=>{const k=custKey(b);cnt[k]=(cnt[k]||0)+1;m[b.id]=cnt[k]});return{m,cnt,list};
+}
+const barRow=(label,n,tot,act,on,col)=>`<button type="button" class="statrow${on?" on":""}" data-act="${act}" data-v="${esc(label)}"><span>${esc(label)}</span><span class="bar"><i style="width:${tot?Math.round(n/tot*100):0}%;${col?"background:"+col:""}"></i></span><b>${n}</b></button>`;
+function rBoard(){
+  const t=today(),{m:vn,cnt}=visitNo();
+  const cs=BOOK.filter(b=>isCase(b)&&!isArtOnly(b)).map(b=>({b,st:statOf(b),n:vn[b.id]||1})).sort((a,b)=>(b.b.date+(b.b.time||"")).localeCompare(a.b.date+(a.b.time||"")));
+  const rN={};REASONS.forEach(r=>rN[r]=0);cs.forEach(x=>rN[x.st.reason]=(rN[x.st.reason]||0)+1);
+  const beh=cs.filter(x=>x.st.reason==="行為問題"),kN={};[...BEH.map(x=>x[0]),BEH_OTHER].forEach(k=>kN[k]=0);beh.forEach(x=>(x.st.kinds.length?x.st.kinds:[BEH_OTHER]).forEach(k=>kN[k]=(kN[k]||0)+1));
+  const keys=new Set(cs.map(x=>custKey(x.b))),rep=[...keys].filter(k=>(cnt[k]||0)>=2);
+  const thisM=cs.filter(x=>x.b.date.slice(0,7)===t.slice(0,7)).length;
+  const shown=cs.filter(x=>(!stR||x.st.reason===stR)&&(!stK||(x.st.kinds.length?x.st.kinds:[BEH_OTHER]).includes(stK)));
+  const repList=rep.map(k=>{const bs=cs.filter(x=>custKey(x.b)===k);const last=bs[0].b;const em=(bs.find(x=>/@/.test(x.b.contact||""))||{b:{}}).b.contact||"";return{name:last.customerName||"",email:em,n:cnt[k],last:last.date}}).sort((a,b)=>b.n-a.n||b.last.localeCompare(a.last));
+  // 似顏繪
+  const arts=ARTS.filter(a=>!a.deletedAt),aM=arts.filter(a=>a.createdAt&&ds(new Date(a.createdAt)).slice(0,7)===t.slice(0,7)).length;
+  const aS={};Object.keys(ART_ST).forEach(k=>aS[k]=0);arts.forEach(a=>aS[a.status||"queue"]=(aS[a.status||"queue"]||0)+1);
+  const fr={};arts.forEach(a=>{const k=(a.frame||"").trim()||"畫框還沒選";fr[k]=(fr[k]||0)+1});
+  const byB=new Map(BOOK.map(b=>[b.id,b]));const bundle=arts.filter(a=>a.bookingId&&/似顏繪/.test((byB.get(a.bookingId)||{}).service||"")&&!isArtOnly(byB.get(a.bookingId)||{})).length;
+  const aC={};arts.forEach(a=>{const k=a.customerId?"c:"+a.customerId:"n:"+(a.customerName||"");aC[k]=(aC[k]||0)+1});const aRep=Object.values(aC).filter(n=>n>=2).length;
+  const row=x=>{const b=x.b;return `<div class="strow"><div><b>🐾 ${esc(b.pet||"")}${b.customerName?"｜"+esc(b.customerName):""}</b> <span class="small muted">${mds(b.date)}</span><br>
+    <span class="tag">${esc(x.st.reason)}</span>${x.st.kinds.map(k=>` <span class="tag">${esc(k)}</span>`).join("")}${x.n>1?` <span class="tag ro">第 ${x.n} 次</span>`:` <span class="small muted">第 1 次</span>`}${x.st.manual?` <span class="small muted">已手動改</span>`:""}</div>
+    <button class="sm" data-act="stFix" data-id="${esc(b.id)}">改分類</button></div>`};
+  $("#statBox").innerHTML=`
+  <div class="card"><h2>溝通統計</h2>
+    <div class="stats"><div class="stat"><b>${cs.length}</b><span>做過的溝通</span></div><div class="stat"><b>${thisM}</b><span>這個月</span></div><div class="stat"><b>${keys.size}</b><span>客人</span></div><div class="stat"><b>${rep.length}</b><span>回頭客（來 2 次以上）</span></div></div>
+    <div class="h3">為什麼來溝通（點一下只看這類）</div>
+    ${REASONS.map(r=>barRow(r,rN[r]||0,cs.length,"stR",stR===r)).join("")}</div>
+  <div class="card"><h2>行為問題細分 <span class="small muted">${beh.length} 件</span></h2>
+    ${[...BEH.map(x=>x[0]),BEH_OTHER].map(k=>barRow(k,kN[k]||0,beh.length,"stK",stK===k)).join("")}
+    <p class="small muted" style="margin:8px 0 0">一件可能同時有好幾種行為，所以加起來會比件數多。</p></div>
+  <div class="card"><h2>${stR||stK?esc([stR,stK].filter(Boolean).join("・")):"每一件溝通"} <span class="small muted">${shown.length} 件</span>${stR||stK?` <button class="sm" data-act="stClear">看全部</button>`:""}</h2>
+    <p class="small muted" style="margin:-4px 0 8px">分類是照預約內容和溝通紀錄裡的字判斷的，不對就按「改分類」。第幾次是照 Email 和後台的客人資料算的。</p>
+    ${shown.length?shown.slice(0,40).map(row).join(""):`<div class="empty">沒有符合的溝通。</div>`}${shown.length>40?`<div class="small muted">只列最近 40 件</div>`:""}</div>
+  <div class="card"><h2>回頭客 <span class="small muted">${repList.length} 位</span></h2>
+    ${repList.length?repList.slice(0,20).map(c=>`<div class="artrow"><span><b>${esc(c.name)}</b>${c.email?`<br><small>${esc(c.email)}</small>`:""}</span><span><span class="tag ro">來了 ${c.n} 次</span> <small>最近 ${mds(c.last)}</small></span></div>`).join(""):`<div class="empty">還沒有來第二次的客人。</div>`}</div>
+  <div class="card"><h2>似顏繪統計</h2>
+    <div class="stats"><div class="stat"><b>${arts.length}</b><span>全部委託</span></div><div class="stat"><b>${aM}</b><span>這個月新接</span></div><div class="stat"><b>${aS.shipped||0}</b><span>已寄出</span></div><div class="stat"><b>${aRep}</b><span>畫第二張以上的客人</span></div></div>
+    <div class="h3">進度</div>${Object.keys(ART_ST).map(k=>barRow(ART_ST[k],aS[k]||0,arts.length,"",false)).join("")}
+    <div class="h3">怎麼來的</div>${barRow("溝通＋似顏繪套組",bundle,arts.length,"",false)}${barRow("單獨委託",arts.length-bundle,arts.length,"",false)}
+    <div class="h3">畫框</div>${Object.entries(fr).sort((a,b)=>b[1]-a[1]).map(([k,n])=>barRow(k,n,arts.length,"",false)).join("")}</div>`;
+  rCourse();
+}
+function statModal(id){
+  const b=BOOK.find(x=>x.id===id);if(!b)return;const st=statOf(b);
+  openModal(`<h3>改分類・${esc(b.pet||"")}${b.customerName?"｜"+esc(b.customerName):""}</h3><form class="form" id="mf">
+    <label>為什麼來溝通<select name="reason">${REASONS.map(r=>`<option ${r===st.reason?"selected":""}>${r}</option>`).join("")}</select></label>
+    <div class="small muted">是行為問題的話，勾哪幾種：</div>
+    <div class="tagcloud">${[...BEH.map(x=>x[0]),BEH_OTHER].map(k=>`<label class="tag" style="cursor:pointer"><input type="checkbox" name="kind" value="${esc(k)}" ${st.kinds.includes(k)?"checked":""}> ${esc(k)}</label>`).join("")}</div>
+    <div class="mfoot">${st.manual?`<button type="button" class="ghost left" data-act="stAuto" data-id="${esc(id)}">改回自動判斷</button>`:""}<button type="button" data-act="close">取消</button><button class="pri" type="submit">儲存</button></div></form>`);
+  $("#mf").onsubmit=e=>{e.preventDefault();const reason=val("reason");const kinds=[...document.querySelectorAll('#modal [name=kind]')].filter(x=>x.checked).map(x=>x.value);
+    put({kind:"statfix",id:"sf_"+id,reason,kinds:reason==="行為問題"?kinds:[],createdAt:Date.now()});closeModal();render(true);toast("已改分類")};
+}
+
 /* ---------- 課程進度：溝通課程（Luna老師）／自媒體課程（天使傳聲機） ---------- */
 const CCATS=["溝通課程","自媒體課程"];
 const cProg=c=>{const l=c.lessons||[];return[l.filter(x=>x.done).length,l.length]};
@@ -686,6 +754,11 @@ document.addEventListener("click",e=>{
   if(a==="skipDay"){skipDay(id);closeModal();render(true);toast("這天刪掉了");return}
   if(a==="doImport")return doImport(g);
   if(a==="doFix")return doFix(g);
+  if(a==="stR"){stR=stR===g.dataset.v?"":g.dataset.v;stK="";render(true);return}
+  if(a==="stK"){stK=stK===g.dataset.v?"":g.dataset.v;stR="";render(true);return}
+  if(a==="stClear"){stR=stK="";render(true);return}
+  if(a==="stFix")return statModal(g.dataset.id);
+  if(a==="stAuto"){const id="sf_"+g.dataset.id;RAW.delete(id);write(id,null);rebuild();closeModal();render(true);toast("改回自動判斷");return}
   if(a==="newCourse"){const q=g.dataset.q;return courseModal({kind:"course",id:uid(),name:q==="angel"?"天使傳聲機":q==="luna"?"問道三日":"",category:q==="angel"?"自媒體課程":"溝通課程",teacher:q==="luna"?"Luna老師":"",lessons:q==="luna"?["第 1 天","第 2 天","第 3 天"].map(t=>({t,done:false})):[],note:"",createdAt:Date.now()})}
   if(a==="editCourse"){const c=items.get(g.dataset.id);if(c)courseModal(c);return}
   if(a==="delCourse"){if(confirm("要刪掉這門課嗎？")){const id=g.dataset.id;RAW.delete(id);write(id,null);rebuild();closeModal();render(true);toast("已刪除")}return}
