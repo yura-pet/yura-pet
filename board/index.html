@@ -197,6 +197,19 @@ details summary{cursor:pointer;color:var(--soft);padding:8px 0;min-height:44px;d
 .qa p,.ro p{margin:2px 0}
 .qa b,.ro b{color:var(--deep);font-size:13px;margin-right:4px}
 .h3{font-size:14px;color:var(--soft);margin:14px 0 4px;font-weight:700;font-family:inherit}
+.story{border:1px solid var(--line);border-radius:18px;background:var(--glass2);padding:0}
+.story>summary{list-style:none;cursor:pointer;padding:12px 14px;display:grid;gap:4px}
+.story>summary::-webkit-details-marker{display:none}
+.story .hd{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px}
+.story .hd b{font-size:16px}
+.story .hd span{font-size:13px;color:var(--soft)}
+.story .why{font-size:14px;color:var(--soft)}
+.story .bd{padding:0 14px 12px;display:grid;gap:8px}
+.story .bd h4{margin:6px 0 2px;font-size:13px;color:var(--deep)}
+.story .bd ul{margin:0;padding-left:1.2em;display:grid;gap:3px}
+.story .bd p{margin:0}
+.story .unc{background:light-dark(#fff4d6,#4a3b12);border-radius:12px;padding:8px 10px;font-size:14px}
+.stchip{font-style:normal;font-size:12px;border-radius:999px;padding:1px 8px;background:var(--psoft);color:var(--deep);margin-left:6px}
 @media(max-width:430px){nav.dock{gap:2px;padding:6px}nav.dock button{width:40px;height:44px;min-height:44px}nav.dock button.on{padding:0 10px}nav.dock button svg{width:20px;height:20px}}
 
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -758,6 +771,10 @@ document.addEventListener("click",e=>{
   if(a==="stK"){stK=stK===g.dataset.v?"":g.dataset.v;stR="";render(true);return}
   if(a==="stClear"){stR=stK="";render(true);return}
   if(a==="stFix")return statModal(g.dataset.id);
+  if(a==="stCat"){stCat=g.dataset.v||"";render(true);return}
+  if(a==="stImport")return storyImport();
+  if(a==="stEdit")return storyEdit(id);
+  if(a==="stDel"){if(!confirm("確定刪掉這個個案故事？"))return;del(id);closeModal();render(true);toast("已刪除");return}
   if(a==="stAuto"){const id="sf_"+g.dataset.id;RAW.delete(id);write(id,null);rebuild();closeModal();render(true);toast("改回自動判斷");return}
   if(a==="newCourse"){const q=g.dataset.q;return courseModal({kind:"course",id:uid(),name:q==="angel"?"天使傳聲機":q==="luna"?"問道三日":"",category:q==="angel"?"自媒體課程":"溝通課程",teacher:q==="luna"?"Luna老師":"",lessons:q==="luna"?["第 1 天","第 2 天","第 3 天"].map(t=>({t,done:false})):[],note:"",createdAt:Date.now()})}
   if(a==="editCourse"){const c=items.get(g.dataset.id);if(c)courseModal(c);return}
@@ -809,6 +826,50 @@ const hasRec=b=>!!(b.record&&((b.record.items||[]).some(recFilled)||["summary","
 const isCase=b=>!b.deletedAt&&b.status!=="cancelled"&&/^\d{4}-\d{2}-\d{2}$/.test(b.date||"")&&(b.status==="done"||(b.status==="booked"&&b.date<today()));
 const petsOf=b=>(b.record&&(b.record.pets||[]).length)?b.record.pets:String(b.pet||"").split(/[、,，/]/).map(x=>x.trim()).filter(Boolean).map(name=>({name,species:""}));
 const ART_ST={queue:"排單中",drawing:"繪製中",ready:"完成待寄出",shipped:"已寄出"};
+/* ---------- 錄音個案故事（從溝通錄音整理，存在 plans，type:"story"）---------- */
+const STCATS=["離世","行為","找寵"];let stCat="";const stOpen=new Set();
+document.addEventListener("toggle",e=>{const d=e.target;if(d.matches&&d.matches("details.story[data-sid]")){d.open?stOpen.add(d.dataset.sid):stOpen.delete(d.dataset.sid)}},true);
+const stList=()=>all("story").sort((a,b)=>STCATS.indexOf(a.cat)-STCATS.indexOf(b.cat)||String(a.pet).localeCompare(String(b.pet),"zh-Hant"));
+const ul=a=>(a||[]).filter(x=>String(x).trim()).length?`<ul>${a.filter(x=>String(x).trim()).map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:`<p class="muted">錄音裡沒有提到。</p>`;
+function storyCard(){
+  const L=stList(),n={};STCATS.forEach(c=>n[c]=L.filter(x=>x.cat===c).length);
+  const shown=L.filter(x=>!stCat||x.cat===stCat);
+  const one=x=>`<details class="story" data-sid="${esc(x.id)}"${stOpen.has(x.id)?" open":""}><summary><span class="hd"><b>🐾 ${esc(x.pet)}${x.species?`<small class="muted">（${esc(x.species)}）</small>`:""}<i class="stchip">${esc(x.cat)}${x.sub?"・"+esc(x.sub):""}</i></b><span>${esc(x.date||"")}</span></span><span class="why">${esc(x.why||"")}</span></summary>
+    <div class="bd"><h4>為什麼來溝通</h4><p>${esc(x.why||"")}</p>${x.asked&&x.asked.length?`<h4>主人想問</h4>${ul(x.asked)}`:""}<h4>溝通了什麼</h4>${ul(x.said)}<h4>給飼主的建議或約定</h4>${ul(x.advice)}<h4>結果／後續</h4>${x.result?`<p>${esc(x.result)}</p>`:`<p class="muted">錄音裡沒有提到。</p>`}
+    ${(x.unclear||[]).length?`<div class="unc"><b>【聽不清楚】等妳補上</b>${ul(x.unclear)}</div>`:""}
+    <div class="mfoot" style="margin-top:4px"><span class="small muted left">來源：${esc(x.src||"")}</span><button type="button" class="sm" data-act="stEdit" data-id="${esc(x.id)}">修改</button></div></div></details>`;
+  return `<div class="card"><h2>錄音個案故事 <span class="small muted">${L.length} 案</span></h2>
+    <div class="tagcloud"><button type="button" data-act="stCat" data-v="" class="${stCat?"":"on"}">全部<em>${L.length}</em></button>${STCATS.map(c=>`<button type="button" data-act="stCat" data-v="${c}" class="${stCat===c?"on":""}">${c}<em>${n[c]}</em></button>`).join("")}</div>
+    <div class="caselist">${shown.length?shown.map(one).join(""):`<div class="empty">${L.length?"這一類還沒有故事。":"還沒有匯入個案故事。按下面的「匯入個案故事」，貼上 Claude 給妳的那段文字就會出現在這裡。"}</div>`}</div>
+    <div class="mfoot"><button type="button" data-act="stImport">匯入個案故事</button></div></div>`;
+}
+function storyImport(){
+  openModal(`<h3>匯入個案故事</h3><form class="form" id="mf"><p class="small muted" style="margin:0">把 Claude 給妳的那段文字（開頭是 YURA-STORIES）整段貼進來。同一個毛孩再匯入一次會更新，不會重複。</p>
+    <label>貼在這裡<textarea name="raw" rows="8" required></textarea></label>
+    <div class="mfoot"><button type="button" data-act="close">取消</button><button class="pri" type="submit">匯入</button></div></form>`);
+  $("#mf").onsubmit=e=>{e.preventDefault();
+    let arr;try{const t=val("raw").trim().replace(/^YURA-STORIES\s*[:：]?\s*/,"");arr=JSON.parse(t);if(!Array.isArray(arr))throw 0}catch(err){toast("這段文字讀不懂，請整段重新複製貼上");return}
+    let k=0;const now=Date.now();
+    for(const x of arr){if(!x||!x.key||!x.pet||!STCATS.includes(x.cat))continue;const id="story_"+String(x.key).replace(/[^\w-]/g,"").slice(0,60);if(id==="story_")continue;
+      const prev=items.get(id)||{};
+      put({kind:"story",id,key:x.key,pet:String(x.pet),species:x.species||"",cat:x.cat,sub:x.kind||x.sub||"",date:x.date||"",why:x.why||"",asked:x.asked||[],said:x.said||[],advice:x.advice||[],result:x.result||"",unclear:x.unclear||[],src:x.src||"",createdAt:prev.createdAt||now});k++}
+    closeModal();render(true);toast(k?"匯入了 "+k+" 個故事":"沒有可以匯入的故事")};
+}
+const lines=a=>(a||[]).join("\n"),unlines=v=>String(v||"").split("\n").map(x=>x.trim()).filter(Boolean);
+function storyEdit(id){
+  const x=items.get(id);if(!x)return;
+  openModal(`<h3>修改・${esc(x.pet)}</h3><form class="form" id="mf">
+    <div class="two"><label>毛孩<input name="pet" value="${esc(x.pet)}" required></label><label>種類<input name="species" value="${esc(x.species)}"></label></div>
+    <div class="two"><label>類別<select name="cat">${STCATS.map(c=>`<option ${c===x.cat?"selected":""}>${c}</option>`).join("")}</select></label><label>行為細分<input name="sub" value="${esc(x.sub)}" placeholder="例如：一直叫"></label></div>
+    <label>為什麼來溝通<textarea name="why">${esc(x.why)}</textarea></label>
+    <label>主人想問（一行一點）<textarea name="asked" rows="4">${esc(lines(x.asked))}</textarea></label>
+    <label>溝通了什麼（一行一點）<textarea name="said" rows="8">${esc(lines(x.said))}</textarea></label>
+    <label>給飼主的建議或約定（一行一點）<textarea name="advice" rows="3">${esc(lines(x.advice))}</textarea></label>
+    <label>結果／後續<textarea name="result">${esc(x.result)}</textarea></label>
+    <label>【聽不清楚】還沒補的（補好就刪掉那一行）<textarea name="unclear" rows="3">${esc(lines(x.unclear))}</textarea></label>
+    <div class="mfoot"><button type="button" class="ghost danger left" data-act="stDel" data-id="${esc(id)}">刪除</button><button type="button" data-act="close">取消</button><button class="pri" type="submit">儲存</button></div></form>`);
+  $("#mf").onsubmit=e=>{e.preventDefault();put({...x,pet:val("pet"),species:val("species"),cat:val("cat"),sub:val("sub"),why:val("why"),asked:unlines(val("asked")),said:unlines(val("said")),advice:unlines(val("advice")),result:val("result"),unclear:unlines(val("unclear"))});closeModal();render(true);toast("已儲存")};
+}
 function rCases(){
   const t=today();
   const allc=BOOK.filter(isCase).sort((a,b)=>(b.date+(b.time||"")).localeCompare(a.date+(a.time||"")));
@@ -824,7 +885,7 @@ function rCases(){
     <span class="sm">${hasRec(b)?(r.summary?"💡 "+esc(r.summary):esc(((r.items||[]).find(recFilled)||{}).q||"（有紀錄，沒寫一句話重點）")):"還沒填溝通紀錄"}</span>${(r.tags||[]).length?`<span class="tg">${r.tags.map(x=>`<i>${esc(x)}</i>`).join("")}</span>`:""}</button>`};
   const arts=ARTS.filter(a=>a.status!=="shipped").sort((a,b)=>(a.due||"9999").localeCompare(b.due||"9999"));
   const artDue=a=>{if(!a.due)return`<small>完成日未定</small>`;const n=diff(t,a.due);return n<0?`<span class="tag red">超過 ${-n} 天</span>`:n===0?`<span class="tag warn">今天要完成</span>`:`<span class="${n<=3?"tag warn":"small"}">還有 ${n} 天（${mds(a.due)}）</span>`};
-  $("#caseBox").innerHTML=`
+  $("#caseBox").innerHTML=storyCard()+`
   <div class="card"><h2>案例統整 <a class="sm" href="../manager/" style="font-size:14px;color:var(--deep)">到後台填紀錄</a></h2>
     <div class="stats"><div class="stat"><b>${allc.length}</b><span>做過的溝通</span></div><div class="stat"><b>${thisM}</b><span>這個月</span></div><div class="stat"><b>${withRec.length}</b><span>有寫溝通紀錄</span></div><div class="stat"><b>${share}</b><span>客人同意分享</span></div></div>
     ${Object.keys(spN).length?`<div class="h3">毛孩種類</div><div class="tagcloud">${Object.entries(spN).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<button type="button" disabled>${esc(k)}<em>${n}</em></button>`).join("")}</div>`:""}
