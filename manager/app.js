@@ -16,7 +16,7 @@ const SERVICES = [
   "套組｜離世溝通＋似顏繪", "套組｜離世溝通＋超度＋似顏繪",
   "找寵｜奇門遁甲方案", "找寵｜寵物溝通", "找寵｜生死測算",
   "套組｜找寵溝通＋似顏繪", "套組｜奇門遁甲＋似顏繪",
-  "似顏繪｜手繪", "其他"
+  "似顏繪｜手繪", "聊天服務｜5 分鐘", "聊天服務｜10 分鐘", "聊天服務｜15 分鐘", "其他"
 ];
 const STATUS = { pending: "待確認", booked: "已預約", done: "已完成", cancelled: "已取消" };
 const WD5 = ["14:00", "15:00", "19:00", "20:00"], WE2 = ["19:00", "20:00"];
@@ -275,7 +275,8 @@ function minutesOf(b) {
   const sv = b.service || "";
   const m = sv.match(/(\d+)\s*分鐘/);
   let base = m ? +m[1] : /三寵|3 隻/.test(sv) ? 40 : /多寵|雙寵|2 隻/.test(sv) ? 30 : /離世/.test(sv) ? 30 : /單寵|單次溝通|一般溝通/.test(sv) ? 20 : 0;
-  return base ? base + (+b.ext || 0) : 0;
+  const chat = String(b.note || "").match(/溝通後語音聊天 (\d+) 分鐘/); // 溝通完接著聊天的時間也算進去
+  return base ? base + (+b.ext || 0) + (chat && !/聊天服務/.test(sv) ? +chat[1] : 0) : 0;
 }
 const hasArt = b => /似顏繪/.test(b.service || "");
 const durTag = b => { const n = minutesOf(b); return [n ? `⏱ ${n} 分鐘` : "", hasArt(b) ? "🎨 似顏繪" : ""].filter(Boolean).join("・"); };

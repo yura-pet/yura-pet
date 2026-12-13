@@ -30,8 +30,16 @@ const ART_FIELDS = [
 
 // 加時（10 或 15 分鐘，只能選一個）
 const EXT_ADDONS = [
-  { key: "ext10", group: "ext", label: "加時 10 分鐘", price: 500, hint: "想多聊一點，延長 10 分鐘。" },
-  { key: "ext15", group: "ext", label: "加時 15 分鐘", price: 700, hint: "想多聊一點，延長 15 分鐘。" }
+  { key: "ext10", group: "ext", label: "加時 10 分鐘", price: 500, hint: "還想多問毛孩一些問題，溝通延長 10 分鐘。" },
+  { key: "ext15", group: "ext", label: "加時 15 分鐘", price: 700, hint: "還想多問毛孩一些問題，溝通延長 15 分鐘。" }
+];
+
+// 溝通結束後直接用 LINE 語音聊天（不是溝通，只能選一個，最多 15 分鐘）
+const CHAT_HINT = "溝通完直接用 LINE 語音跟 Yura 聊（不是溝通，不會再跟毛孩連線）。";
+const CHAT_ADDONS = [
+  { key: "chat5", group: "chat", label: "溝通後語音聊天 5 分鐘", price: 200, hint: CHAT_HINT },
+  { key: "chat10", group: "chat", label: "溝通後語音聊天 10 分鐘", price: 350, hint: CHAT_HINT },
+  { key: "chat15", group: "chat", label: "溝通後語音聊天 15 分鐘", price: 500, hint: CHAT_HINT }
 ];
 
 export const SERVICES = {
@@ -52,7 +60,8 @@ export const SERVICES = {
     methodHint: "視訊與語音都會提供錄音紀錄；文字適合想慢慢閱讀、反覆查看的人。",
     addons: [
       ...EXT_ADDONS,
-      { key: "urgent", label: "緊急溝通", price: 1000, hint: "需要盡快安排時使用。" }
+      { key: "urgent", label: "緊急溝通", price: 1000, hint: "需要盡快安排時使用。" },
+      ...CHAT_ADDONS
     ],
     mustKnow: [
       "溝通是「理解與協調」，不是控制或命令；毛孩不一定會立刻變乖，後續仍需要主人一起配合調整。",
@@ -90,7 +99,8 @@ export const SERVICES = {
     addons: [
       ...EXT_ADDONS,
       { key: "rebirth", label: "炁絡筆裁示／動物兵馬打聖杯確認轉世", price: 666,
-        hint: "想確認目前的毛孩是不是前一隻回來了。需配合道長時間。" }
+        hint: "想確認目前的毛孩是不是前一隻回來了。需配合道長時間。" },
+      ...CHAT_ADDONS
     ],
     mustKnow: [
       "離世後記憶會逐漸模糊，這是正常的。請不要用生前細節反覆驗證我有沒有連上——如果一定需要這樣驗證，建議先不要預約。",
@@ -140,7 +150,7 @@ export const SERVICES = {
       { key: "life", label: "生死測算", meta: "打聖杯確認生死", price: 666,
         includes: ["打聖杯確認生死"] }
     ], ["life"]),
-    addons: [],
+    addons: CHAT_ADDONS.map(a => ({ ...a, showIf: st => /^(qimen|comm)/.test(st.plan || "") })),
     mustKnow: [
       "預約前，請一定要先看完下方的「找寵服務事前說明書」。每個方案內容不同，看完才知道自己適合選哪一個。",
       "找寵服務提供的是搜尋輔助資訊與方向，不保證一定尋回。",
@@ -200,10 +210,36 @@ export const SERVICES = {
       { key: "note", label: "其他需求", type: "textarea", placeholder: "送禮、特殊構圖…可以留空" }
     ],
     prepare: ["光線清楚、五官看得清楚、毛色接近真實的照片，可以多給幾張不同角度（送出後回 LINE 傳給我）"]
+  },
+  chat: {
+    key: "chat",
+    kicker: "05｜溝通完還想聊聊",
+    name: "語音聊天服務",
+    icon: "💬",
+    short: "想跟 Yura 聊聊毛孩、聊聊心情？用 LINE 語音聊天（不是寵物溝通）。",
+    detailUrl: "",
+    slot: "required",
+    plans: [
+      { key: "c5", label: "語音聊天 5 分鐘", meta: "LINE 語音", price: 200, includes: ["LINE 語音 5 分鐘"] },
+      { key: "c10", label: "語音聊天 10 分鐘", meta: "LINE 語音", price: 350, includes: ["LINE 語音 10 分鐘"] },
+      { key: "c15", label: "語音聊天 15 分鐘", meta: "LINE 語音", price: 500, includes: ["LINE 語音 15 分鐘"] }
+    ],
+    methods: ["LINE 語音"],
+    addons: [],
+    mustKnow: [
+      "聊天服務是跟 Yura 聊天，不是寵物溝通，聊天時不會再跟毛孩連線。想問毛孩新的問題，請另外預約溝通。",
+      "只用 LINE 語音，最多 15 分鐘，不能加時；時間到就結束，沒用完不退、不保留到下次。",
+      "需完成「全額付款」才算預約成功；當天取消或未出席，不提供退款與兌換。"
+    ],
+    fields: [
+      { key: "petName", label: "毛孩名字", type: "text", placeholder: "可以留空" },
+      { key: "topic", label: "想聊什麼", type: "textarea", placeholder: "可以留空，先讓我知道大概想聊的方向" }
+    ],
+    prepare: ["安靜、收訊好的地方，時間到了我會用 LINE 語音打給你"]
   }
 };
 
-export const SERVICE_ORDER = ["general", "deceased", "search", "illustration"];
+export const SERVICE_ORDER = ["general", "deceased", "search", "illustration", "chat"];
 
 export const STATUS = {
   new:       { label: "待確認",        tone: "new",   desc: "已收到你的預約，Yura 會盡快回覆可安排的時間。" },
