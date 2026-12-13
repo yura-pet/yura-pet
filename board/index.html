@@ -243,7 +243,7 @@ details summary{cursor:pointer;color:var(--soft);padding:8px 0;min-height:44px;d
 
   <section class="view" id="v-pending">
     <div class="card">
-      <h2>待確認的合作 <button class="sm pri" data-act="newPending">＋ 新增一筆</button></h2>
+      <h2>待確認的事 <button class="sm pri" data-act="newPending">＋ 新增一筆</button></h2>
       <p class="small muted" style="margin:-4px 0 12px">標題直接點就能改。按「加入行事曆」才會排進去，按「不用加」就略過。</p>
       <div class="chips" id="chanChips"></div>
       <div class="pend" id="pendList"></div>
@@ -271,12 +271,12 @@ details summary{cursor:pointer;color:var(--soft);padding:8px 0;min-height:44px;d
     <div class="cats" id="catGrid"></div>
   </section>
 
-  <section class="view" id="v-board">
+  <section class="view" id="v-course">
     <div class="row" style="justify-content:space-between;margin-bottom:12px">
-      <p class="small muted" style="margin:0">7 天內截止的案子會變紅。用箭頭移到下一步。</p>
-      <button class="sm pri" data-act="newCase">＋ 新增案子</button>
+      <p class="small muted" style="margin:0">一門課一張卡，每一堂上完就打勾，進度條會跟著走。</p>
+      <button class="sm pri" data-act="newCourse">＋ 新增課程</button>
     </div>
-    <div class="board" id="board"></div>
+    <div class="grid g2" id="courseBox"></div>
   </section>
 
   <section class="view" id="v-cases"><div class="grid" id="caseBox"></div></section>
@@ -316,7 +316,7 @@ const VIEWS=[
  ["pending","待確認",'<path d="M4 5h16v10h-5l-3 3-3-3H4z"/><path d="M9 10h6"/>'],
  ["calendar","行事曆",'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>'],
  ["category","分類",'<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>'],
- ["board","看板",'<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/>'],
+ ["course","課程",'<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M9 8h7M9 12h5"/>'],
  ["cases","案例",'<circle cx="12" cy="15.5" r="3.6"/><circle cx="5.5" cy="10" r="1.9"/><circle cx="9.5" cy="5.8" r="1.9"/><circle cx="14.5" cy="5.8" r="1.9"/><circle cx="18.5" cy="10" r="1.9"/>'],
  ["money","待收款",'<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18"/><circle cx="16" cy="14.5" r="1.5"/>']
 ];
@@ -432,7 +432,7 @@ function render(force){
   dirty=false;
   fillChans();
   renderDock();
-  ({home:rHome,pending:rPending,calendar:rCal,category:rCat,board:rBoard,cases:rCases,money:rMoney})[view]();
+  ({home:rHome,pending:rPending,calendar:rCal,category:rCat,course:rCourse,cases:rCases,money:rMoney})[view]();
 }
 function renderDock(){
   const nAl=alertsRecv().length;const nP=all("pending").filter(p=>!p.skipped).length;
@@ -477,10 +477,10 @@ function rHome(){
   $("#weekBar").style.width=tot?Math.round(dn/tot*100)+"%":"0";
   renderImport();renderFix();renderSlots();
   const np=all("pending").filter(p=>!p.skipped);
-  const due=all("case").filter(c=>c.stage<4&&c.due&&diff(t,c.due)<=7);
+  const crs=all("course").sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
   $("#homePending").innerHTML=`<h2>等妳處理</h2>
-    <div class="task"><div class="tbody" data-nav="pending"><div class="tt">${np.length?`${np.length} 筆新合作等妳確認`:"沒有待確認的合作"}</div><div class="meta">到「待確認」決定要不要排進行事曆</div></div></div>
-    <div class="task"><div class="tbody" data-nav="board"><div class="tt">${due.length?`${due.length} 個案子 7 天內截止`:"近 7 天沒有案子截止"}</div><div class="meta">${due.slice(0,3).map(c=>esc(c.title)+" "+mds(c.due)).join("・")||"案子看板"}</div></div></div>`;
+    <div class="task"><div class="tbody" data-nav="pending"><div class="tt">${np.length?`${np.length} 件新的事等妳確認`:"沒有待確認的事"}</div><div class="meta">到「待確認」決定要不要排進行事曆</div></div></div>
+    <div class="task"><div class="tbody" data-nav="course"><div class="tt">課程進度</div><div class="meta">${crs.length?crs.slice(0,3).map(c=>{const[d,n]=cProg(c);return esc(c.name)+" "+d+"/"+n}).join("・"):"還沒放課程，按這裡新增"}</div></div></div>`;
 }
 function rPending(){
   const ps=all("pending").filter(p=>!p.skipped).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
@@ -498,7 +498,7 @@ function rPending(){
     </div>
     ${p.note?`<div class="small muted">${esc(p.note)}</div>`:""}
     <div class="row" style="justify-content:flex-end"><button class="sm" data-act="skip" data-id="${p.id}">不用加</button><button class="sm pri" data-act="accept" data-id="${p.id}">加入行事曆</button></div>
-  </div>`).join(""):`<div class="empty">${ps.length?"這個管道目前沒有待確認的合作。":"目前沒有待確認的合作。新找到的合作可以先放這裡。"}</div>`;
+  </div>`).join(""):`<div class="empty">${ps.length?"這個管道目前沒有待確認的事。":"目前沒有待確認的事。還沒決定要不要排的，可以先放這裡。"}</div>`;
   const sk=all("pending").filter(p=>p.skipped);
   $("#skipBox").style.display=sk.length?"":"none";
   $("#skipSum").textContent=`已略過（${sk.length}）`;
@@ -526,9 +526,8 @@ function rCat(){
     const ts=all("task").filter(x=>cat(x)===c&&!x.ro&&!x.series&&!(x.big&&x.date<today()));
     const open=ts.filter(x=>!x.done).sort((a,b)=>(a.date||"9")<(b.date||"9")?-1:1);
     const doneN=ts.filter(x=>x.done&&x.date&&x.date.slice(0,7)===t.slice(0,7)).length;
-    const cs=all("case").filter(x=>cat(x)===c&&x.stage<4);
     return `<div class="card"><div class="cathead"><span class="dot" style="background:${col}"></span>${c}</div>
-    <div class="small muted">還沒完成 ${open.length} 件・本月完成 ${doneN} 件${cs.length?`・看板上 ${cs.length} 個案子`:""}</div>
+    <div class="small muted">還沒完成 ${open.length} 件・本月完成 ${doneN} 件</div>
     ${open.length?open.slice(0,8).map(x=>taskRow(x,{showDate:true})).join(""):`<div class="empty">沒有未完成的事。</div>`}
     ${open.length>8?`<div class="small muted">還有 ${open.length-8} 件，可以到行事曆看</div>`:""}
     <button class="sm" style="margin-top:8px" data-act="newTask" data-cat="${c}">＋ 新增${c}</button></div>`}).join("");
@@ -616,6 +615,35 @@ function caseModal(c){
     <div class="mfoot">${!isNew?`<button type="button" class="ghost danger left" data-act="delCase" data-id="${c.id}">刪除</button>`:""}<button type="button" data-act="close">取消</button><button class="pri" type="submit">儲存</button></div></form>`);
   $("#mf").onsubmit=e=>{e.preventDefault();put({...c,title:val("title"),contact:val("contact"),category:val("category"),amount:Number(val("amount"))||0,share:val("share"),due:val("due"),stage:Number(val("stage")),note:val("note")});closeModal();render();toast("已儲存")};
 }
+/* ---------- 課程進度：溝通課程（Luna老師）／自媒體課程（天使傳聲機） ---------- */
+const CCATS=["溝通課程","自媒體課程"];
+const cProg=c=>{const l=c.lessons||[];return[l.filter(x=>x.done).length,l.length]};
+function rCourse(){
+  const t=today(),crs=all("course").sort((a,b)=>(a.done?1:0)-(b.done?1:0)||(a.createdAt||0)-(b.createdAt||0));
+  const up=all("task").filter(x=>CCATS.includes(cat(x))&&!x.done&&x.date>=t&&x.date<=addDays(t,30)).sort((a,b)=>(a.date+(a.time||"99"))<(b.date+(b.time||"99"))?-1:1);
+  const cards=crs.map(c=>{const[d,n]=cProg(c);const pc=n?Math.round(d/n*100):0;
+    return `<div class="card"><h2 style="gap:8px">${esc(c.name)} <button class="sm" data-act="editCourse" data-id="${c.id}">編輯</button></h2>
+    <div class="row small" style="gap:8px;margin:-4px 0 10px"><span class="tag"><span class="dot" style="background:${catColor(c.category)}"></span>${esc(c.category)}</span>${c.teacher?`<span class="muted">${esc(c.teacher)}</span>`:""}</div>
+    <div class="row" style="gap:10px;align-items:center"><div class="bar" style="flex:1"><i style="width:${pc}%"></i></div><b class="small">${d} / ${n}</b></div>
+    <div style="margin-top:10px">${(c.lessons||[]).map((l,i)=>`<label class="task" style="cursor:pointer"><input type="checkbox" class="chk" data-lesson="${c.id}" data-i="${i}" ${l.done?"checked":""} aria-label="${esc(l.t)}"><div class="tbody"><div class="tt ${l.done?"muted":""}">${esc(l.t)}</div>${l.done&&l.doneAt?`<div class="meta">${mds(ds(new Date(l.doneAt)))} 上完</div>`:""}</div></label>`).join("")||`<div class="empty">還沒有列出每一堂，按「編輯」加上去。</div>`}</div>
+    ${c.note?`<div class="small muted" style="margin-top:8px">${esc(c.note)}</div>`:""}</div>`}).join("");
+  const quick=crs.length?"":`<div class="card"><h2>先放一門課</h2><p class="small muted" style="margin:-4px 0 12px">按了會打開表單，儲存才會加進來。</p>
+    <div class="row"><button class="sm" data-act="newCourse" data-q="luna">Luna老師的溝通課</button><button class="sm" data-act="newCourse" data-q="angel">天使傳聲機</button></div></div>`;
+  $("#courseBox").innerHTML=quick+cards+`<div class="card"><h2>接下來 30 天的課 <button class="sm" data-act="newTask" data-cat="溝通課程">＋ 排一堂</button></h2>
+    ${up.length?up.slice(0,12).map(x=>taskRow(x,{showDate:true})).join(""):`<div class="empty">行事曆上沒有排課。分類選「溝通課程」或「自媒體課程」的事會出現在這裡。</div>`}</div>`;
+}
+function courseModal(c){
+  const isNew=!items.has(c.id);
+  openModal(`<h3>${isNew?"新增課程":"編輯課程"}</h3><form class="form" id="mf">
+    <label>課程名稱<input name="name" value="${esc(c.name)}" required placeholder="例如：問道三日"></label>
+    <div class="two"><label>分類<select name="category">${CCATS.map(x=>`<option ${x===c.category?"selected":""}>${x}</option>`).join("")}</select></label><label>老師<input name="teacher" value="${esc(c.teacher)}"></label></div>
+    <label>每一堂（一行一堂，上完的會保留打勾）<textarea name="lessons" rows="6" placeholder="第 1 堂&#10;第 2 堂">${esc((c.lessons||[]).map(l=>l.t).join("\n"))}</textarea></label>
+    <label>備註<textarea name="note" placeholder="例如：作業、回放期限">${esc(c.note)}</textarea></label>
+    <div class="mfoot">${!isNew?`<button type="button" class="ghost danger left" data-act="delCourse" data-id="${c.id}">刪除</button>`:""}<button type="button" data-act="close">取消</button><button class="pri" type="submit">儲存</button></div></form>`);
+  $("#mf").onsubmit=e=>{e.preventDefault();const old=c.lessons||[];
+    const lessons=val("lessons").split("\n").map(x=>x.trim()).filter(Boolean).map(t=>{const o=old.find(l=>l.t===t);return o?{...o}:{t,done:false}});
+    put({...c,name:val("name"),category:val("category"),teacher:val("teacher"),lessons,note:val("note")});closeModal();render();toast("已儲存")};
+}
 function recvModal(r){
   const isNew=!items.has(r.id);
   openModal(`<h3>${isNew?"新增待收款":"編輯款項"}</h3><form class="form" id="mf">
@@ -658,6 +686,9 @@ document.addEventListener("click",e=>{
   if(a==="skipDay"){skipDay(id);closeModal();render(true);toast("這天刪掉了");return}
   if(a==="doImport")return doImport(g);
   if(a==="doFix")return doFix(g);
+  if(a==="newCourse"){const q=g.dataset.q;return courseModal({kind:"course",id:uid(),name:q==="angel"?"天使傳聲機":q==="luna"?"問道三日":"",category:q==="angel"?"自媒體課程":"溝通課程",teacher:q==="luna"?"Luna老師":"",lessons:q==="luna"?["第 1 天","第 2 天","第 3 天"].map(t=>({t,done:false})):[],note:"",createdAt:Date.now()})}
+  if(a==="editCourse"){const c=items.get(g.dataset.id);if(c)courseModal(c);return}
+  if(a==="delCourse"){if(confirm("要刪掉這門課嗎？")){const id=g.dataset.id;RAW.delete(id);write(id,null);rebuild();closeModal();render(true);toast("已刪除")}return}
   if(a==="noFix"){const d={id:"meta_fix_carousel",type:"meta",data:{skipped:true},updatedAt:Date.now()};RAW.set(d.id,d);write(d.id,d);render(true);return}
   if(a==="noImport"){const d={id:"meta_import_old",type:"meta",data:{skipped:true},updatedAt:Date.now()};RAW.set(d.id,d);write(d.id,d);render(true);return}
   if(a==="delp"||a==="delr"||a==="delTask"||a==="delCase"){del(id);closeModal();render(true);toast("已刪除");return}
@@ -671,6 +702,8 @@ document.addEventListener("change",e=>{
   if(c.dataset.done){const t=items.get(c.dataset.done);if(!t||t.ro)return;
     if(t.series){put({...t,done:c.checked});render(true);toast(c.checked?"做完了":"已取消打勾");return}
     if(c.checked){c.checked=false;completeModal(t)}else{const n={...t,done:false};delete n.doneAt;delete n.income;put(n);render(true)}return}
+  if(c.dataset.lesson){const k=items.get(c.dataset.lesson);if(!k)return;const ls=(k.lessons||[]).map(x=>({...x}));const l=ls[Number(c.dataset.i)];if(!l)return;
+    l.done=c.checked;if(c.checked)l.doneAt=Date.now();else delete l.doneAt;put({...k,lessons:ls});render(true);toast(c.checked?"這堂上完了":"已取消打勾");return}
   if(c.dataset.pf){const p=items.get(c.dataset.id);if(!p)return;put({...p,[c.dataset.pf]:c.value.trim?c.value.trim():c.value});if(c.dataset.pf==="channel")dirty=true}
 });
 document.addEventListener("focusout",()=>{setTimeout(()=>{if(dirty&&!$("#mask").classList.contains("show"))render()},0)});
