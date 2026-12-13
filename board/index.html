@@ -209,6 +209,8 @@ details summary{cursor:pointer;color:var(--soft);padding:8px 0;min-height:44px;d
 .story .bd ul{margin:0;padding-left:1.2em;display:grid;gap:3px}
 .story .bd p{margin:0}
 .story .unc{background:light-dark(#fff4d6,#4a3b12);border-radius:12px;padding:8px 10px;font-size:14px}
+.stlist{display:grid;gap:12px}
+.stwho{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:14px;padding:8px 10px;border-radius:12px;background:var(--glass)}
 .stchip{font-style:normal;font-size:12px;border-radius:999px;padding:1px 8px;background:var(--psoft);color:var(--deep);margin-left:6px}
 @media(max-width:430px){nav.dock{gap:2px;padding:6px}nav.dock button{width:40px;height:44px;min-height:44px}nav.dock button.on{padding:0 10px}nav.dock button svg{width:20px;height:20px}}
 
@@ -774,7 +776,10 @@ document.addEventListener("click",e=>{
   if(a==="stCat"){stCat=g.dataset.v||"";render(true);return}
   if(a==="stImport")return storyImport();
   if(a==="stEdit")return storyEdit(id);
-  if(a==="stDel"){if(!confirm("確定刪掉這個個案故事？"))return;del(id);closeModal();render(true);toast("已刪除");return}
+  if(a==="stDel"){if(!confirm("確定刪掉這個個案故事？"))return;storyDel(id);closeModal();render(true);toast("已刪除");return}
+  if(a==="stNew")return storyEdit("");
+  if(a==="stCopy"){const x=items.get(id);if(x)copyText(stText(x)).then(ok=>toast(ok?"已複製 "+x.pet+" 的個案":"複製失敗，請長按文字自己複製"));return}
+  if(a==="stCopyAll"){const L=stList().filter(x=>!stCat||x.cat===stCat);copyText(L.map(stText).join("\n\n──────────\n\n")).then(ok=>toast(ok?"已複製 "+L.length+" 個個案":"複製失敗"));return}
   if(a==="stAuto"){const id="sf_"+g.dataset.id;RAW.delete(id);write(id,null);rebuild();closeModal();render(true);toast("改回自動判斷");return}
   if(a==="newCourse"){const q=g.dataset.q;return courseModal({kind:"course",id:uid(),name:q==="angel"?"天使傳聲機":q==="luna"?"問道三日":"",category:q==="angel"?"自媒體課程":"溝通課程",teacher:q==="luna"?"Luna老師":"",lessons:q==="luna"?["第 1 天","第 2 天","第 3 天"].map(t=>({t,done:false})):[],note:"",createdAt:Date.now()})}
   if(a==="editCourse"){const c=items.get(g.dataset.id);if(c)courseModal(c);return}
@@ -829,47 +834,94 @@ const ART_ST={queue:"排單中",drawing:"繪製中",ready:"完成待寄出",ship
 /* ---------- 錄音個案故事（從溝通錄音整理，存在 plans，type:"story"）---------- */
 const STCATS=["離世","行為","找寵"];let stCat="";const stOpen=new Set();
 document.addEventListener("toggle",e=>{const d=e.target;if(d.matches&&d.matches("details.story[data-sid]")){d.open?stOpen.add(d.dataset.sid):stOpen.delete(d.dataset.sid)}},true);
-const stList=()=>all("story").sort((a,b)=>STCATS.indexOf(a.cat)-STCATS.indexOf(b.cat)||String(a.pet).localeCompare(String(b.pet),"zh-Hant"));
+const stList=()=>all("story").filter(x=>!x.deleted).sort((a,b)=>STCATS.indexOf(a.cat)-STCATS.indexOf(b.cat)||String(b.date||"").localeCompare(String(a.date||""))||String(a.pet).localeCompare(String(b.pet),"zh-Hant"));
 const ul=a=>(a||[]).filter(x=>String(x).trim()).length?`<ul>${a.filter(x=>String(x).trim()).map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:`<p class="muted">錄音裡沒有提到。</p>`;
+/* 對到後台的客人：有信箱先用信箱，沒有（或信箱對不到）就用名字 */
+const lc=s=>String(s||"").trim().toLowerCase();
+const bEmail=b=>{const c=lc(b.email)||lc(b.contact);return /@/.test(c)?c:""};
+const liveBook=()=>BOOK.filter(b=>!b.deletedAt&&b.status!=="cancelled"&&/^\d{4}-\d{2}-\d{2}$/.test(b.date||""));
+function stMatch(x){
+  const L=liveBook();let by="",bs=[];
+  if(lc(x.email)){bs=L.filter(b=>bEmail(b)===lc(x.email));if(bs.length)by="信箱"}
+  if(!bs.length&&String(x.owner||"").trim()){bs=L.filter(b=>String(b.customerName||"").trim()===String(x.owner).trim());if(bs.length)by="名字"}
+  bs.sort((a,b)=>(a.date+(a.time||"")).localeCompare(b.date+(b.time||"")));
+  let link=x.bookingId?L.find(b=>b.id===x.bookingId)||null:null;
+  if(!link&&x.date)link=bs.find(b=>b.date===x.date)||null;
+  if(!link&&bs.length){const pp=bs.filter(b=>String(b.pet||"").includes(x.pet)||petsOf(b).some(p=>p.name===x.pet));if(pp.length===1)link=pp[0]}
+  return{by,bs,link};
+}
+function stVisits(){
+  const{m:vn,list}=visitNo(),S=stList(),M=new Map(S.map(x=>[x.id,stMatch(x)]));
+  const key=x=>{const r=M.get(x.id);if(r.link)return custKey(r.link);if(r.bs.length)return custKey(r.bs[0]);const e=lc(x.email),n=String(x.owner||"").trim();return e?"s:e:"+e:n?"s:n:"+n:""};
+  const ev={};list.forEach(b=>{const k=custKey(b);(ev[k]=ev[k]||[]).push({d:b.date+(b.time||""),b:b.id})});
+  S.forEach(x=>{const r=M.get(x.id),k=key(x);if(!k||r.link)return;(ev[k]=ev[k]||[]).push({d:x.date||"9999",s:x.id})});
+  const out={};S.forEach(x=>{const r=M.get(x.id),k=key(x);if(!k){out[x.id]={...r,n:0,tot:0};return}
+    const E=(ev[k]||[]).sort((a,b)=>a.d.localeCompare(b.d)),i=E.findIndex(e=>r.link?e.b===r.link.id:e.s===x.id);
+    out[x.id]={...r,n:x.date||r.link?i+1:0,tot:E.length,vn:r.link?vn[r.link.id]:0}});
+  return out;
+}
+function stText(x){
+  const li=a=>(a||[]).filter(s=>String(s).trim()).map(s=>"・"+s).join("\n")||"（沒有提到）";
+  return [`🐾 ${x.pet}${x.species?"（"+x.species+"）":""}｜${x.cat}${x.sub?"・"+x.sub:""}`,
+    (x.owner||x.email)?"飼主："+[x.owner,x.email].filter(Boolean).join("・"):"",x.date?"日期："+x.date:"",
+    "","為什麼來溝通：",x.why||"（沒有提到）",
+    ...(x.asked&&x.asked.length?["","主人想問：",li(x.asked)]:[]),
+    "","溝通了什麼：",li(x.said),"","給飼主的建議或約定：",li(x.advice),"","結果／後續：",x.result||"（沒有提到）",
+    ...((x.unclear||[]).length?["","【聽不清楚】等補上：",li(x.unclear)]:[])].filter((s,i,a)=>s!==""||(i>0&&a[i-1]!=="")).join("\n").trim();
+}
+async function copyText(t){
+  try{await navigator.clipboard.writeText(t);return true}catch(e){
+    const a=document.createElement("textarea");a.value=t;a.setAttribute("readonly","");a.style.position="fixed";a.style.opacity="0";document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand("copy")}catch(_){}a.remove();return ok}
+}
 function storyCard(){
   const L=stList(),n={};STCATS.forEach(c=>n[c]=L.filter(x=>x.cat===c).length);
-  const shown=L.filter(x=>!stCat||x.cat===stCat);
-  const one=x=>`<details class="story" data-sid="${esc(x.id)}"${stOpen.has(x.id)?" open":""}><summary><span class="hd"><b>🐾 ${esc(x.pet)}${x.species?`<small class="muted">（${esc(x.species)}）</small>`:""}<i class="stchip">${esc(x.cat)}${x.sub?"・"+esc(x.sub):""}</i></b><span>${esc(x.date||"")}</span></span><span class="why">${esc(x.why||"")}</span></summary>
-    <div class="bd"><h4>為什麼來溝通</h4><p>${esc(x.why||"")}</p>${x.asked&&x.asked.length?`<h4>主人想問</h4>${ul(x.asked)}`:""}<h4>溝通了什麼</h4>${ul(x.said)}<h4>給飼主的建議或約定</h4>${ul(x.advice)}<h4>結果／後續</h4>${x.result?`<p>${esc(x.result)}</p>`:`<p class="muted">錄音裡沒有提到。</p>`}
+  const shown=L.filter(x=>!stCat||x.cat===stCat),V=stVisits();
+  const who=x=>{const v=V[x.id]||{bs:[]};const nm=[x.owner,x.email].filter(Boolean).map(esc).join("・");
+    const tag=v.n?`<span class="tag ro">第 ${v.n} 次${v.tot>1?"（共 "+v.tot+" 次）":""}</span>`:v.tot?`<span class="tag">共 ${v.tot} 次</span>`:"";
+    const bk=v.link?`<span class="small muted">對到後台 ${mds(v.link.date)} 的預約（照${v.by||"手動選的"}）</span>`:v.bs.length?`<span class="small muted">後台照${v.by}找到這位客人 ${v.bs.length} 次預約</span>`:(x.owner||x.email)?`<span class="small muted">後台找不到這位客人</span>`:`<span class="small muted">還沒填飼主，按「修改」填名字（新的客人也填信箱）就會對到後台</span>`;
+    return `<div class="stwho">${nm?`<b>飼主：${nm}</b> `:""}${tag} ${bk}</div>`};
+  const one=x=>`<details class="story" data-sid="${esc(x.id)}"${stOpen.has(x.id)?" open":""}><summary><span class="hd"><b>🐾 ${esc(x.pet)}${x.species?`<small class="muted">（${esc(x.species)}）</small>`:""}<i class="stchip">${esc(x.cat)}${x.sub?"・"+esc(x.sub):""}</i></b><span>${esc([x.owner,x.date].filter(Boolean).join("・"))}</span></span><span class="why">${esc(x.why||"")}</span></summary>
+    <div class="bd">${who(x)}<h4>為什麼來溝通</h4><p>${esc(x.why||"")}</p>${x.asked&&x.asked.length?`<h4>主人想問</h4>${ul(x.asked)}`:""}<h4>溝通了什麼</h4>${ul(x.said)}<h4>給飼主的建議或約定</h4>${ul(x.advice)}<h4>結果／後續</h4>${x.result?`<p>${esc(x.result)}</p>`:`<p class="muted">錄音裡沒有提到。</p>`}
     ${(x.unclear||[]).length?`<div class="unc"><b>【聽不清楚】等妳補上</b>${ul(x.unclear)}</div>`:""}
-    <div class="mfoot" style="margin-top:4px"><span class="small muted left">來源：${esc(x.src||"")}</span><button type="button" class="sm" data-act="stEdit" data-id="${esc(x.id)}">修改</button></div></div></details>`;
+    <div class="mfoot" style="margin-top:4px"><span class="small muted left">來源：${esc(x.src||"自己新增")}</span><button type="button" class="sm" data-act="stCopy" data-id="${esc(x.id)}">複製</button><button type="button" class="sm" data-act="stEdit" data-id="${esc(x.id)}">修改</button></div></div></details>`;
   return `<div class="card"><h2>錄音個案故事 <span class="small muted">${L.length} 案</span></h2>
     <div class="tagcloud"><button type="button" data-act="stCat" data-v="" class="${stCat?"":"on"}">全部<em>${L.length}</em></button>${STCATS.map(c=>`<button type="button" data-act="stCat" data-v="${c}" class="${stCat===c?"on":""}">${c}<em>${n[c]}</em></button>`).join("")}</div>
-    <div class="caselist">${shown.length?shown.map(one).join(""):`<div class="empty">${L.length?"這一類還沒有故事。":"還沒有匯入個案故事。按下面的「匯入個案故事」，貼上 Claude 給妳的那段文字就會出現在這裡。"}</div>`}</div>
-    <div class="mfoot"><button type="button" data-act="stImport">匯入個案故事</button></div></div>`;
+    <div class="caselist stlist">${shown.length?shown.map(one).join(""):`<div class="empty">${L.length?"這一類還沒有故事。":"還沒有匯入個案故事。按下面的「匯入個案故事」，貼上 Claude 給妳的那段文字就會出現在這裡。"}</div>`}</div>
+    <div class="mfoot"><button type="button" data-act="stNew">新增個案</button>${shown.length?`<button type="button" data-act="stCopyAll">複製${stCat?"這一類":"全部"}</button>`:""}<button type="button" data-act="stImport">匯入個案故事</button></div></div>`;
 }
 function storyImport(){
-  openModal(`<h3>匯入個案故事</h3><form class="form" id="mf"><p class="small muted" style="margin:0">把 Claude 給妳的那段文字（開頭是 YURA-STORIES）整段貼進來。同一個毛孩再匯入一次會更新，不會重複。</p>
+  openModal(`<h3>匯入個案故事</h3><form class="form" id="mf"><p class="small muted" style="margin:0">把 Claude 給妳的那段文字（開頭是 YURA-STORIES）整段貼進來。已經有的個案不會重複；妳自己改過或刪掉的個案會保留妳的版本。</p>
     <label>貼在這裡<textarea name="raw" rows="8" required></textarea></label>
     <div class="mfoot"><button type="button" data-act="close">取消</button><button class="pri" type="submit">匯入</button></div></form>`);
   $("#mf").onsubmit=e=>{e.preventDefault();
     let arr;try{const t=val("raw").trim().replace(/^YURA-STORIES\s*[:：]?\s*/,"");arr=JSON.parse(t);if(!Array.isArray(arr))throw 0}catch(err){toast("這段文字讀不懂，請整段重新複製貼上");return}
-    let k=0;const now=Date.now();
+    let k=0,kept=0;const now=Date.now();
     for(const x of arr){if(!x||!x.key||!x.pet||!STCATS.includes(x.cat))continue;const id="story_"+String(x.key).replace(/[^\w-]/g,"").slice(0,60);if(id==="story_")continue;
-      const prev=items.get(id)||{};
-      put({kind:"story",id,key:x.key,pet:String(x.pet),species:x.species||"",cat:x.cat,sub:x.kind||x.sub||"",date:x.date||"",why:x.why||"",asked:x.asked||[],said:x.said||[],advice:x.advice||[],result:x.result||"",unclear:x.unclear||[],src:x.src||"",createdAt:prev.createdAt||now});k++}
-    closeModal();render(true);toast(k?"匯入了 "+k+" 個故事":"沒有可以匯入的故事")};
+      const prev=items.get(id)||{};if(prev.edited||prev.deleted){kept++;continue}
+      put({kind:"story",id,key:x.key,pet:String(x.pet),species:x.species||"",cat:x.cat,sub:x.kind||x.sub||"",date:x.date||"",owner:x.owner||prev.owner||"",email:x.email||prev.email||"",bookingId:prev.bookingId||"",why:x.why||"",asked:x.asked||[],said:x.said||[],advice:x.advice||[],result:x.result||"",unclear:x.unclear||[],src:x.src||"",createdAt:prev.createdAt||now});k++}
+    closeModal();render(true);toast(k||kept?"匯入了 "+k+" 個故事"+(kept?"，"+kept+" 個妳改過的保留不動":""):"沒有可以匯入的故事")};
 }
 const lines=a=>(a||[]).join("\n"),unlines=v=>String(v||"").split("\n").map(x=>x.trim()).filter(Boolean);
 function storyEdit(id){
-  const x=items.get(id);if(!x)return;
-  openModal(`<h3>修改・${esc(x.pet)}</h3><form class="form" id="mf">
-    <div class="two"><label>毛孩<input name="pet" value="${esc(x.pet)}" required></label><label>種類<input name="species" value="${esc(x.species)}"></label></div>
+  const isNew=!id||!items.has(id);
+  const x=isNew?{kind:"story",id:"story_m"+uid(),pet:"",species:"",cat:stCat||"行為",sub:"",date:"",owner:"",email:"",bookingId:"",why:"",asked:[],said:[],advice:[],result:"",unclear:[],src:"",createdAt:Date.now()}:items.get(id);
+  const r=stMatch({...x,bookingId:""}),opts=(r.bs.length?r.bs:liveBook().filter(b=>x.owner&&String(b.customerName||"").includes(x.owner))).slice(-30);
+  openModal(`<h3>${isNew?"新增個案":"修改・"+esc(x.pet)}</h3><form class="form" id="mf">
+    <div class="two"><label>毛孩<input name="pet" value="${esc(x.pet)}" required></label><label>種類<input name="species" value="${esc(x.species)}" placeholder="例如：貓"></label></div>
     <div class="two"><label>類別<select name="cat">${STCATS.map(c=>`<option ${c===x.cat?"selected":""}>${c}</option>`).join("")}</select></label><label>行為細分<input name="sub" value="${esc(x.sub)}" placeholder="例如：一直叫"></label></div>
+    <div class="two"><label>飼主名字<input name="owner" value="${esc(x.owner)}" placeholder="跟後台的客人名字一樣"></label><label>飼主信箱（之前的客人沒有可以空著）<input name="email" type="email" value="${esc(x.email)}"></label></div>
+    <div class="two"><label>溝通日期<input name="date" type="date" value="${esc(x.date)}"></label><label>對到後台哪一次預約<select name="bookingId"><option value="">自動對（照日期、信箱或名字）</option>${opts.map(b=>`<option value="${esc(b.id)}" ${b.id===x.bookingId?"selected":""}>${esc(b.date+"｜"+(b.customerName||"")+(b.pet?"・"+b.pet:""))}</option>`).join("")}</select></label></div>
     <label>為什麼來溝通<textarea name="why">${esc(x.why)}</textarea></label>
     <label>主人想問（一行一點）<textarea name="asked" rows="4">${esc(lines(x.asked))}</textarea></label>
     <label>溝通了什麼（一行一點）<textarea name="said" rows="8">${esc(lines(x.said))}</textarea></label>
     <label>給飼主的建議或約定（一行一點）<textarea name="advice" rows="3">${esc(lines(x.advice))}</textarea></label>
     <label>結果／後續<textarea name="result">${esc(x.result)}</textarea></label>
     <label>【聽不清楚】還沒補的（補好就刪掉那一行）<textarea name="unclear" rows="3">${esc(lines(x.unclear))}</textarea></label>
-    <div class="mfoot"><button type="button" class="ghost danger left" data-act="stDel" data-id="${esc(id)}">刪除</button><button type="button" data-act="close">取消</button><button class="pri" type="submit">儲存</button></div></form>`);
-  $("#mf").onsubmit=e=>{e.preventDefault();put({...x,pet:val("pet"),species:val("species"),cat:val("cat"),sub:val("sub"),why:val("why"),asked:unlines(val("asked")),said:unlines(val("said")),advice:unlines(val("advice")),result:val("result"),unclear:unlines(val("unclear"))});closeModal();render(true);toast("已儲存")};
+    <div class="mfoot">${isNew?"":`<button type="button" class="ghost danger left" data-act="stDel" data-id="${esc(x.id)}">刪除</button>`}<button type="button" data-act="close">取消</button><button class="pri" type="submit">儲存</button></div></form>`);
+  $("#mf").onsubmit=e=>{e.preventDefault();put({...x,pet:val("pet"),species:val("species"),cat:val("cat"),sub:val("sub"),owner:val("owner"),email:val("email"),date:val("date"),bookingId:val("bookingId"),why:val("why"),asked:unlines(val("asked")),said:unlines(val("said")),advice:unlines(val("advice")),result:val("result"),unclear:unlines(val("unclear")),edited:true});
+    stOpen.add(x.id);closeModal();render(true);toast("已儲存")};
 }
+function storyDel(id){const x=items.get(id);if(!x)return;if(x.key)put({...x,deleted:true,edited:true});else del(id)}
 function rCases(){
   const t=today();
   const allc=BOOK.filter(isCase).sort((a,b)=>(b.date+(b.time||"")).localeCompare(a.date+(a.time||"")));
