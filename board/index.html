@@ -215,6 +215,31 @@ details summary{cursor:pointer;color:var(--soft);padding:8px 0;min-height:44px;d
 @media(max-width:430px){nav.dock{gap:2px;padding:6px}nav.dock button{width:40px;height:44px;min-height:44px}nav.dock button.on{padding:0 10px}nav.dock button svg{width:20px;height:20px}}
 
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* LINE 對話存檔 */
+.modal.wide{width:min(760px,100%)}
+.lxnote{border:1px solid var(--line);border-radius:14px;padding:8px 12px;font-size:14px}
+.lxnote summary{cursor:pointer;color:var(--deep)}
+.lxnote div{margin-top:6px;color:var(--soft)}
+.lxchat{display:grid;gap:6px;margin-top:10px}
+.lxday{text-align:center;font-size:12px;color:var(--soft);margin:8px 0 2px}
+.lxm{display:flex}
+.lxm.me{justify-content:flex-end}
+.lxm.sys{justify-content:center}
+.lxb{max-width:82%;border-radius:16px;padding:6px 10px 6px;background:light-dark(#ffffff,#3a2d55);border:1px solid var(--line);position:relative}
+.lxm.me .lxb{background:light-dark(#dff3d8,#2f4a2c)}
+.lxm.sys .lxb{background:transparent;border:0;font-size:12px;color:var(--soft);text-align:center}
+.lxb small{display:block;font-size:11px;color:var(--soft);margin-bottom:2px}
+.lxt{white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.5}
+.lxc{min-height:0;padding:0 6px;font-size:11px;border-radius:8px;margin-top:4px;float:right;opacity:.75}
+.lxims{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.lxim{display:block;position:relative;cursor:zoom-in}
+.lxim img{display:block;max-width:min(260px,100%);max-height:420px;border-radius:10px;background:var(--line);min-width:80px;min-height:60px}
+.lxim.miss img{min-height:40px}
+.lxpriv img{filter:blur(14px)}
+.lxpriv em{position:absolute;inset:auto 6px 6px 6px;font-style:normal;font-size:12px;background:rgba(0,0,0,.55);color:#fff;border-radius:8px;padding:2px 6px}
+.lxpriv.show img{filter:none}.lxpriv.show em{display:none}
+.lxsame{font-size:12px;color:var(--soft)}
+.lxim.zoom img{max-width:100%;max-height:none}
 </style>
 </head>
 <body>
@@ -573,7 +598,7 @@ function rMoney(){
 }
 
 /* ---------- modal ---------- */
-function openModal(html,onOpen){$("#modal").innerHTML=html;$("#mask").classList.add("show");const f=$("#modal").querySelector("input:not([type=checkbox]),select");if(f&&window.innerWidth>640)f.focus();onOpen&&onOpen()}
+function openModal(html,onOpen){$("#modal").className="modal";$("#modal").innerHTML=html;$("#mask").classList.add("show");const f=$("#modal").querySelector("input:not([type=checkbox]),select");if(f&&window.innerWidth>640)f.focus();onOpen&&onOpen()}
 function closeModal(){$("#mask").classList.remove("show");$("#modal").innerHTML="";if(dirty)render()}
 const val=n=>{const e=$("#modal [name="+n+"]");return e?(e.type==="checkbox"?e.checked:e.value.trim()):""};
 const catSel=v=>`<select name="category">${CATS.map(c=>`<option ${c[0]===(CATS.some(x=>x[0]===v)?v:"其他安排")?"selected":""}>${c[0]}</option>`).join("")}</select>`;
@@ -774,6 +799,13 @@ document.addEventListener("click",e=>{
   if(a==="stClear"){stR=stK="";render(true);return}
   if(a==="stFix")return statModal(g.dataset.id);
   if(a==="stCat"){stCat=g.dataset.v||"";render(true);return}
+  if(a==="lxT"){lxT=g.dataset.v||"";render(true);return}
+  if(a==="lxOpen")return lxView(id);
+  if(a==="lxImport")return lxImport();
+  if(a==="lxZoom"){if(g.classList.contains("lxpriv")&&!g.classList.contains("show"))g.classList.add("show");else g.classList.toggle("zoom");return}
+  if(a==="lxCopy"){copyText(lxMsgText(g.dataset.no,+g.dataset.i)).then(ok=>toast(ok?"已複製這則訊息":"複製失敗，請長按文字自己複製"));return}
+  if(a==="lxCopyAll"){const c=LXC[g.dataset.no];if(c)copyText(c.raw).then(ok=>toast(ok?"已複製整段原文":"複製失敗"));return}
+  if(a==="lxFull"){g.textContent="讀取全部對話中…";g.disabled=true;Promise.all((LX||[]).map(c=>lxChat(c.no).catch(()=>null))).then(()=>{lxFull=true;render(true)});return}
   if(a==="stImport")return storyImport();
   if(a==="stEdit")return storyEdit(id);
   if(a==="stDel"){if(!confirm("確定刪掉這個個案故事？"))return;storyDel(id);closeModal();render(true);toast("已刪除");return}
@@ -883,7 +915,7 @@ function storyCard(){
   const one=x=>`<details class="story" data-sid="${esc(x.id)}"${stOpen.has(x.id)?" open":""}><summary><span class="hd"><b>🐾 ${esc(x.pet)}${x.species?`<small class="muted">（${esc(x.species)}）</small>`:""}<i class="stchip">${esc(x.cat)}${x.sub?"・"+esc(x.sub):""}</i></b><span>${esc([x.owner,x.date].filter(Boolean).join("・"))}</span></span><span class="why">${esc(x.why||"")}</span></summary>
     <div class="bd">${who(x)}<h4>為什麼來溝通</h4><p>${esc(x.why||"")}</p>${x.asked&&x.asked.length?`<h4>主人想問</h4>${ul(x.asked)}`:""}<h4>溝通了什麼</h4>${ul(x.said)}<h4>給飼主的建議或約定</h4>${ul(x.advice)}<h4>結果／後續</h4>${x.result?`<p>${esc(x.result)}</p>`:`<p class="muted">錄音裡沒有提到。</p>`}
     ${(x.unclear||[]).length?`<div class="unc"><b>【聽不清楚】等妳補上</b>${ul(x.unclear)}</div>`:""}
-    <div class="mfoot" style="margin-top:4px"><span class="small muted left">來源：${esc(x.src||"自己新增")}</span><button type="button" class="sm" data-act="stCopy" data-id="${esc(x.id)}">複製</button><button type="button" class="sm" data-act="stEdit" data-id="${esc(x.id)}">修改</button></div></div></details>`;
+    <div class="mfoot" style="margin-top:4px"><span class="small muted left">來源：${esc(x.src||"自己新增")}</span>${(LX||[]).filter(c=>lxStories(c).some(y=>y.id===x.id)).map(c=>`<button type="button" class="sm" data-act="lxOpen" data-id="${esc(c.no)}">💬 LINE：${esc(c.name)}</button>`).join("")}<button type="button" class="sm" data-act="stCopy" data-id="${esc(x.id)}">複製</button><button type="button" class="sm" data-act="stEdit" data-id="${esc(x.id)}">修改</button></div></div></details>`;
   return `<div class="card"><h2>錄音個案故事 <span class="small muted">${L.length} 案</span></h2>
     <div class="tagcloud"><button type="button" data-act="stCat" data-v="" class="${stCat?"":"on"}">全部<em>${L.length}</em></button>${STCATS.map(c=>`<button type="button" data-act="stCat" data-v="${c}" class="${stCat===c?"on":""}">${c}<em>${n[c]}</em></button>`).join("")}</div>
     <div class="caselist stlist">${shown.length?shown.map(one).join(""):`<div class="empty">${L.length?"這一類還沒有故事。":"還沒有匯入個案故事。按下面的「匯入個案故事」，貼上 Claude 給妳的那段文字就會出現在這裡。"}</div>`}</div>
@@ -922,6 +954,103 @@ function storyEdit(id){
     stOpen.add(x.id);closeModal();render(true);toast("已儲存")};
 }
 function storyDel(id){const x=items.get(id);if(!x)return;if(x.key)put({...x,deleted:true,edited:true});else del(id)}
+/* ---------- LINE 對話存檔（LINE 官方帳號原文，存在 lineMessages 的 arc_ 文件；照片存在 photos 的 arc_img_ 文件；只有後台帳號讀得到）---------- */
+let LX=null,LXst="",lxQ="",lxT="",lxFull=false;const LXC={},LXI={};
+const LXTYPES=["離世","找寵","行為","一般","似顏繪","課程"];
+const lxIs=(c,t)=>t==="行為"?/行為|亂尿|打架|相處|不吃/.test(c.type+c.name):t==="一般"?/一般溝通|單寵|雙寵|多寵/.test(c.type+c.name):(c.type+c.name).includes(t);
+async function lxLoad(force){
+  if(!F||!F.db||(LXst&&!force))return;LXst="loading";
+  try{const d=await F.fs.getDoc(F.fs.doc(F.db,"lineMessages","arc_index"));LX=d.exists()?(d.data().list||[]):[];LXst="ok"}
+  catch(e){console.warn(e);LX=[];LXst="err"}
+  if(view==="cases"&&!$("#mask").classList.contains("show"))render(true);
+}
+async function lxChat(no){
+  if(LXC[no])return LXC[no];
+  const d=await F.fs.getDoc(F.fs.doc(F.db,"lineMessages","arc_chat_"+no));if(!d.exists())throw new Error("找不到這個對話");
+  return LXC[no]=d.data();
+}
+const LXD=/^\*\*(\d{4}\/\d{2}\/\d{2})（(.)）\*\*$/,LXM=/^(\d{2}:\d{2}) (.+?)：(.*)$/,LXP=/^【照片】(?:×(\d+))?$/;
+function lxParse(raw){
+  const out=[];let cur=null,date="",wd="";
+  for(const line of String(raw||"").split("\n")){
+    const d=line.match(LXD);if(d){date=d[1];wd=d[2];out.push({day:date,wd});cur=null;continue}
+    const m=line.match(LXM);if(m){cur={d:date,t:m[1],s:m[2],x:[m[3]]};out.push(cur);continue}
+    if(cur)cur.x.push(line.startsWith("  ")?line.slice(2):line);
+  }
+  out.forEach(o=>{if(o.x){while(o.x.length>1&&!o.x[o.x.length-1].trim())o.x.pop();o.text=o.x.join("\n")}});
+  return out;
+}
+const lxMe=s=>s==="Yura"||s==="自動回應訊息";
+const lxSys=s=>/^（系統）$/.test(s);
+function lxList(){
+  const L=(LX||[]).slice().sort((a,b)=>b.no.localeCompare(a.no)),q=lxQ.trim().toLowerCase();
+  return L.filter(c=>(!lxT||lxIs(c,lxT))&&(!q||[c.name,c.type,c.pets,c.period].join(" ").toLowerCase().includes(q)||(lxFull&&LXC[c.no]&&LXC[c.no].raw.toLowerCase().includes(q))));
+}
+function lxStories(c){return stList().filter(x=>{const p=String(x.pet||"").trim(),o=String(x.owner||"").trim();return(p.length>=2&&(c.pets.includes(p)||c.name.includes(p)))||(o.length>=2&&c.name.includes(o))})}
+function lineCard(){
+  if(!LXst)setTimeout(()=>lxLoad(),0);
+  if(!LX)return `<div class="card"><h2>LINE 對話存檔</h2><div class="empty">${LXst==="err"?"讀不到 LINE 對話存檔，請重新整理。":"讀取中…"}</div></div>`;
+  const shown=lxList(),n={};LXTYPES.forEach(t=>n[t]=LX.filter(c=>lxIs(c,t)).length);
+  const nP=LX.reduce((s,c)=>s+(c.nSaved||0),0);
+  const one=c=>{const st=lxStories(c);return `<button class="case" type="button" data-act="lxOpen" data-id="${esc(c.no)}"><span class="hd"><b>💬 ${esc(c.name)}</b><span>${esc(c.period||"")}</span></span>
+    ${c.type?`<span class="sm">${esc(c.type)}</span>`:""}${c.pets?`<span class="sm muted">🐾 ${esc(c.pets)}</span>`:""}
+    <span class="tg">${c.nPhoto?`<i>照片 ${c.nSaved||0}/${c.nPhoto}</i>`:""}${st.map(x=>`<i>個案故事：${esc(x.pet)}</i>`).join("")}</span></button>`};
+  return `<div class="card"><h2>LINE 對話存檔 <span class="small muted">${LX.length} 位客人・${nP} 張照片</span></h2>
+    <p class="small muted" style="margin:0 0 8px">LINE 官方帳號的原文，一字不改。點進去看完整對話，每則訊息旁邊可以複製。</p>
+    ${LX.length?`<div class="tagcloud"><button type="button" data-act="lxT" data-v="" class="${lxT?"":"on"}">全部<em>${LX.length}</em></button>${LXTYPES.filter(t=>n[t]).map(t=>`<button type="button" data-act="lxT" data-v="${t}" class="${lxT===t?"on":""}">${t}<em>${n[t]}</em></button>`).join("")}</div>
+    <input type="search" id="lxQ" placeholder="搜尋客人、毛孩、類型…" value="${esc(lxQ)}" style="margin:8px 0">
+    ${lxQ.trim()&&!lxFull?`<button type="button" class="sm" data-act="lxFull" style="margin-bottom:8px">連對話內容一起搜</button>`:""}
+    <div class="caselist">${shown.length?shown.map(one).join(""):`<div class="empty">找不到符合的對話。</div>`}</div>`:`<div class="empty">還沒有匯入 LINE 對話。</div>`}
+    <div class="mfoot"><button type="button" data-act="lxImport">匯入 LINE 存檔</button></div></div>`;
+}
+function lxView(no){
+  const c=(LX||[]).find(x=>x.no===no)||{no,name:""};
+  openModal(`<h3>💬 ${esc(c.name)}</h3><div id="lxBody"><div class="empty">讀取中…</div></div>`,()=>$("#modal").classList.add("wide"));
+  lxChat(no).then(ch=>{
+    const L=lxParse(ch.raw);let k=0;const seen={};
+    const img=(p,at)=>{const first=seen[p.i];if(!first)seen[p.i]=at;
+      if(first)return `<span class="lxsame">（跟 ${esc(first)} 那張是同一張照片）</span>`;
+      return `<span class="lxim${p.n?" lxpriv":""}" data-lximg="${esc(p.i)}" data-act="lxZoom" ${p.n?`title="點一下顯示"`:""}><img alt="照片" loading="lazy">${p.n?`<em>${esc(p.n)}・點一下才顯示</em>`:""}</span>`};
+    const rows=L.map((o,i)=>{
+      if(o.day)return `<div class="lxday">${esc(o.day)}（${esc(o.wd)}）</div>`;
+      const sys=lxSys(o.s),me=lxMe(o.s),pm=o.text.trim().match(LXP);let body;
+      if(pm){const ps=(ch.pm||[])[k++]||[],want=+(pm[1]||1);body=`<div class="lxims">${ps.map(p=>img(p,o.d.slice(5)+" "+o.t)).join("")}${ps.length<want?`<span class="lxsame">📷 ${want-ps.length} 張照片還沒存進來</span>`:""}</div>`}
+      else body=`<div class="lxt">${esc(o.text)}</div>`;
+      return `<div class="lxm ${sys?"sys":me?"me":"you"}"><div class="lxb"><small>${esc(o.t)} ${esc(o.s)}</small>${body}${pm?"":`<button type="button" class="lxc" data-act="lxCopy" data-no="${esc(no)}" data-i="${i}">複製</button>`}</div></div>`}).join("");
+    const ex=(ch.extra||[]).length?`<div class="lxday">沒對到位置的照片</div><div class="lxims">${ch.extra.map(p=>img(p,p.d.slice(5)+" "+p.t)).join("")}</div>`:"";
+    const st=lxStories(c);
+    $("#lxBody").innerHTML=`<details class="lxnote"><summary>整理備註（我整理的，不是原文）</summary><div>${esc(ch.notes||"").replace(/\n/g,"<br>")}</div></details>
+      ${st.length?`<p class="small muted" style="margin:6px 0">可能相關的個案故事：${st.map(x=>esc(x.pet)).join("、")}</p>`:""}
+      <div class="lxchat">${rows}${ex}</div>
+      <div class="mfoot"><button type="button" data-act="lxCopyAll" data-no="${esc(no)}">複製整段原文</button><button type="button" data-act="close">關閉</button></div>`;
+    lxLoadImgs();
+  }).catch(e=>{const b=$("#lxBody");if(b)b.innerHTML=`<div class="empty">讀不到：${esc(e.message||e.code)}</div>`});
+}
+async function lxLoadImgs(){
+  const els=[...document.querySelectorAll("#modal [data-lximg]")];const ids=[...new Set(els.map(e=>e.dataset.lximg))];
+  let i=0;const one=async()=>{while(i<ids.length){const id=ids[i++];
+    if(!LXI[id]){try{const d=await F.fs.getDoc(F.fs.doc(F.db,"photos",id));LXI[id]=d.exists()?d.data().data:"none"}catch(e){LXI[id]="none"}}
+    document.querySelectorAll(`#modal [data-lximg="${id}"]`).forEach(el=>{const im=el.querySelector("img");if(LXI[id]==="none"){el.classList.add("miss");im.alt="照片還沒匯入"}else im.src=LXI[id]})}};
+  await Promise.all([one(),one(),one(),one()]);
+}
+function lxMsgText(no,i){const o=lxParse(LXC[no].raw)[i];return o&&o.x?`${o.t} ${o.s}：${o.text}`:""}
+function lxImport(){
+  openModal(`<h3>匯入 LINE 存檔</h3><div class="form"><p class="small muted" style="margin:0">選 Claude 給妳的 LINE 存檔檔案（line-1-text.json、line-2-img.json…），可以一次選好幾個。同一個對話或照片再匯入一次只會更新，不會重複。</p>
+    <label>選檔案<input type="file" id="lxFile" accept=".json,application/json" multiple></label><p class="small" id="lxProg"></p>
+    <div class="mfoot"><button type="button" data-act="close">關閉</button></div></div>`);
+  $("#lxFile").onchange=async e=>{const files=[...e.target.files];const prog=$("#lxProg");let nc=0,ni=0;
+    try{for(const f of files){prog.textContent="讀取 "+f.name+"…";const j=JSON.parse(await f.text());
+      if(!j||j.kind!=="yura-line-archive")throw new Error(f.name+" 不是 LINE 存檔檔案");
+      const docs=[];const now=Date.now();
+      if(j.part==="text"){docs.push(["lineMessages","arc_index",{archive:"line-oa",list:j.index||[],updatedAt:now}]);(j.chats||[]).forEach(c=>{docs.push(["lineMessages","arc_chat_"+c.no,{archive:"line-oa",...c,updatedAt:now}]);delete LXC[c.no]});nc+=(j.chats||[]).length}
+      if(j.part==="img"){(j.imgs||[]).forEach(x=>docs.push(["photos",x.id,{archive:"line-oa",data:x.data,w:x.w||0,h:x.h||0,updatedAt:now}]));ni+=(j.imgs||[]).length}
+      let b=F.fs.writeBatch(F.db),sz=0,cnt=0,done=0;
+      for(const[col,id,d]of docs){const s=JSON.stringify(d).length;if(cnt&&(cnt>=400||sz+s>7e6)){await b.commit();b=F.fs.writeBatch(F.db);sz=0;cnt=0}
+        b.set(F.fs.doc(F.db,col,id),d);sz+=s;cnt++;done++;prog.textContent=`${f.name}：${done}/${docs.length}`}
+      if(cnt)await b.commit()}
+      prog.textContent=`匯入好了：${nc} 個對話、${ni} 張照片。`;toast("LINE 存檔匯入好了");LXst="";lxLoad(true)}
+    catch(err){console.error(err);prog.textContent="匯入失敗："+(err.code==="permission-denied"?"請用後台的帳號登入":(err.message||err.code))}};
+}
 function rCases(){
   const t=today();
   const allc=BOOK.filter(isCase).sort((a,b)=>(b.date+(b.time||"")).localeCompare(a.date+(a.time||"")));
@@ -937,7 +1066,7 @@ function rCases(){
     <span class="sm">${hasRec(b)?(r.summary?"💡 "+esc(r.summary):esc(((r.items||[]).find(recFilled)||{}).q||"（有紀錄，沒寫一句話重點）")):"還沒填溝通紀錄"}</span>${(r.tags||[]).length?`<span class="tg">${r.tags.map(x=>`<i>${esc(x)}</i>`).join("")}</span>`:""}</button>`};
   const arts=ARTS.filter(a=>a.status!=="shipped").sort((a,b)=>(a.due||"9999").localeCompare(b.due||"9999"));
   const artDue=a=>{if(!a.due)return`<small>完成日未定</small>`;const n=diff(t,a.due);return n<0?`<span class="tag red">超過 ${-n} 天</span>`:n===0?`<span class="tag warn">今天要完成</span>`:`<span class="${n<=3?"tag warn":"small"}">還有 ${n} 天（${mds(a.due)}）</span>`};
-  $("#caseBox").innerHTML=storyCard()+`
+  $("#caseBox").innerHTML=storyCard()+lineCard()+`
   <div class="card"><h2>案例統整 <a class="sm" href="../manager/" style="font-size:14px;color:var(--deep)">到後台填紀錄</a></h2>
     <div class="stats"><div class="stat"><b>${allc.length}</b><span>做過的溝通</span></div><div class="stat"><b>${thisM}</b><span>這個月</span></div><div class="stat"><b>${withRec.length}</b><span>有寫溝通紀錄</span></div><div class="stat"><b>${share}</b><span>客人同意分享</span></div></div>
     ${Object.keys(spN).length?`<div class="h3">毛孩種類</div><div class="tagcloud">${Object.entries(spN).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<button type="button" disabled>${esc(k)}<em>${n}</em></button>`).join("")}</div>`:""}
@@ -948,6 +1077,7 @@ function rCases(){
     <div class="caselist">${shown.length?shown.slice(0,80).map(card).join(""):`<div class="empty">${withRec.length?"找不到符合的案例。":"還沒有寫過溝通紀錄。到後台預約旁邊的 📝 填寫，這裡就會整理出來。"}</div>`}</div></div>
   ${noRec.length?`<div class="card"><h2>還沒填紀錄的溝通 <span class="small muted">${noRec.length} 筆</span></h2><div class="caselist">${noRec.slice(0,15).map(card).join("")}</div>${noRec.length>15?`<div class="small muted" style="margin-top:6px">只列最近 15 筆</div>`:""}</div>`:""}
   <div class="card"><h2>似顏繪進度</h2>${arts.length?arts.map(a=>`<div class="artrow"><span><b>${esc(a.pet||"")}</b>${a.customerName?"｜"+esc(a.customerName):""}<br><small>${esc(ART_ST[a.status]||"")}・${esc(a.frame||"畫框未選")}・${a.photos?"照片已收到":"照片還沒收到"}</small></span>${artDue(a)}</div>`).join(""):`<div class="empty">目前沒有進行中的似顏繪。</div>`}</div>`;
+  const lq=$("#lxQ");if(lq)lq.oninput=()=>{lxQ=lq.value;const pos=lq.selectionStart;rCases();const n=$("#lxQ");if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}};
   const qi=$("#caseQ");qi.oninput=()=>{caseQ=qi.value;const pos=qi.selectionStart;rCases();const n=$("#caseQ");n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}};
 }
 function caseModal2(b){
