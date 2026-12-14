@@ -967,7 +967,8 @@ async function lxLoad(force){
 async function lxChat(no){
   if(LXC[no])return LXC[no];
   const d=await F.fs.getDoc(F.fs.doc(F.db,"lineMessages","arc_chat_"+no));if(!d.exists())throw new Error("找不到這個對話");
-  return LXC[no]=d.data();
+  const x=d.data();if(typeof x.pm==="string"){try{x.pm=JSON.parse(x.pm)}catch(e){x.pm=[]}}
+  return LXC[no]=x;
 }
 const LXD=/^\*\*(\d{4}\/\d{2}\/\d{2})（(.)）\*\*$/,LXM=/^(\d{2}:\d{2}) (.+?)：(.*)$/,LXP=/^【照片】(?:×(\d+))?$/;
 function lxParse(raw){
@@ -1042,7 +1043,7 @@ function lxImport(){
     try{for(const f of files){prog.textContent="讀取 "+f.name+"…";const j=JSON.parse(await f.text());
       if(!j||j.kind!=="yura-line-archive")throw new Error(f.name+" 不是 LINE 存檔檔案");
       const docs=[];const now=Date.now();
-      if(j.part==="text"){docs.push(["lineMessages","arc_index",{archive:"line-oa",list:j.index||[],updatedAt:now}]);(j.chats||[]).forEach(c=>{docs.push(["lineMessages","arc_chat_"+c.no,{archive:"line-oa",...c,updatedAt:now}]);delete LXC[c.no]});nc+=(j.chats||[]).length}
+      if(j.part==="text"){docs.push(["lineMessages","arc_index",{archive:"line-oa",list:j.index||[],updatedAt:now}]);(j.chats||[]).forEach(c=>{docs.push(["lineMessages","arc_chat_"+c.no,{archive:"line-oa",...c,pm:JSON.stringify(c.pm||[]),updatedAt:now}]);delete LXC[c.no]});nc+=(j.chats||[]).length}
       if(j.part==="img"){(j.imgs||[]).forEach(x=>docs.push(["photos",x.id,{archive:"line-oa",data:x.data,w:x.w||0,h:x.h||0,updatedAt:now}]));ni+=(j.imgs||[]).length}
       let b=F.fs.writeBatch(F.db),sz=0,cnt=0,done=0;
       for(const[col,id,d]of docs){const s=JSON.stringify(d).length;if(cnt&&(cnt>=400||sz+s>7e6)){await b.commit();b=F.fs.writeBatch(F.db);sz=0;cnt=0}
