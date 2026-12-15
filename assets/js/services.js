@@ -46,6 +46,9 @@ const CHAT_ADDONS = [
 const HAS_SALV = st => ["salvation", "salvation-art", "chaodu"].includes(st.plan);
 const HAS_COMM = st => st.plan !== "chaodu"; // 「只要超度」沒有溝通
 
+// 超度做完會拿到的東西
+const SALV_GETS = ["道長的返圖", "針對懺悔書，道長給的一段簡短溝通內容與狀況回報", "超度之後的轉世方向（要真的送走了才有）", "超度符寄到收件地址（等於是小動物發給飼主的平安符）"];
+
 export const SERVICES = {
   general: {
     key: "general",
@@ -96,9 +99,9 @@ export const SERVICES = {
       { key: "basic", label: "離世溝通", meta: "30 分鐘", price: 2200,
         includes: ["離世溝通 30 分鐘", "提供錄音或文字紀錄"] },
       { key: "salvation", label: "離世溝通＋超度", meta: "離世溝通＋超度科儀", price: 7200,
-        includes: ["離世溝通 30 分鐘", "超度科儀＋儀式照片", "超度後的轉世推算"] },
+        includes: ["離世溝通 30 分鐘", ...SALV_GETS] },
       { key: "chaodu", label: "只要超度", meta: "超度科儀・不含溝通・不用選時段", price: 5000, noSlot: true, noMethod: true,
-        includes: ["梅山動物科儀（由金瀾言卿 李道長進行）", "儀式照片", "超度後的轉世推算"] }
+        includes: SALV_GETS }
     ], ["chaodu"]),
     methods: ["照片＋視訊", "照片＋語音", "照片＋文字"],
     methodHint: "視訊與語音都會同步錄音並提供錄音紀錄。",
