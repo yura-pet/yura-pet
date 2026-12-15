@@ -1,6 +1,6 @@
-import { chrome, esc, toast, copyText, lineHref, lineMessageHref } from "./common.js?v=20261215a";
-import { SERVICES, SERVICE_ORDER, money } from "./services.js?v=20261215a";
-import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel } from "./db.js?v=20261215a";
+import { chrome, esc, toast, copyText, lineHref, lineMessageHref } from "./common.js?v=20261215b";
+import { SERVICES, SERVICE_ORDER, money } from "./services.js?v=20261215b";
+import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel } from "./db.js?v=20261215b";
 
 chrome("book", { cta: false });
 
@@ -32,7 +32,10 @@ function clearDraft() { try { sessionStorage.removeItem(DRAFT); } catch {} }
 
 const svc = () => SERVICES[state.service];
 const planObj = () => svc()?.plans.find(p => p.key === state.plan);
-const hasSlotStep = () => svc() && svc().slot !== "none";
+const isReq = f => typeof f.required === "function" ? f.required(state) : !!f.required; // 有些欄位只有選超度時才必填
+const showMethods = () => !!(svc().methods && !(planObj() || {}).noMethod);
+const prepList = () => { const s = svc(), hit = (s.prepareIf || []).find(([fn]) => fn(state)); return hit ? hit[1] : s.prepare; };
+const hasSlotStep = () => svc() && svc().slot !== "none" && !(planObj() || {}).noSlot;
 const visAddons = () => svc().addons.filter(a => !a.showIf || a.showIf(state));
 const chosenAddons = () => visAddons().filter(a => state.addons.has(a.key));
 const total = () => (planObj()?.price || 0) + chosenAddons().reduce((n, a) => n + a.price, 0);
@@ -134,7 +137,7 @@ function stepMust() {
 function fieldHtml(f) {
   const v = state.values[f.key] ?? "";
   const id = "f_" + f.key;
-  const req = f.required ? '<span class="req">*</span>' : "";
+  const req = isReq(f) ? '<span class="req">*</span>' : "";
   if (f.type === "pets") return petList().map((p, i) => `
     <div class="pet-box full">
       <label class="lbl" for="pet_${i}">寵物 ${i + 1} 名字<span class="req">*</span></label>
@@ -144,6 +147,11 @@ function fieldHtml(f) {
       <input type="text" data-pet="${i}" data-pp="info" value="${esc(p.info)}" placeholder="品種、年齡（選填），例：米克斯・5 歲">
     </div>`).join("");
   if (f.type === "note") return `<div class="note full" style="margin-top:14px">${esc(f.text)}</div>`;
+  if (f.type === "agree") { // 選了某些方案才要另外勾的須知（例如超度）
+    const on = String(v).split(",");
+    return `<div class="field full" id="${id}"><div class="lbl">${esc(f.label)}<span class="req">*</span></div><div class="must">${f.items.map((t, i) => `
+      <label class="choice"><input type="checkbox" data-ag="${f.key}" data-i="${i}" ${on.includes(String(i)) ? "checked" : ""}><span class="c-main"><span class="c-t">${esc(t)}</span></span></label>`).join("")}</div></div>`;
+  }
   let input;
   if (f.type === "multi") {
     const picked = String(v).split("、").filter(Boolean);
@@ -152,7 +160,7 @@ function fieldHtml(f) {
   }
   if (f.type === "textarea") input = `<textarea id="${id}" data-f="${f.key}" placeholder="${esc(f.placeholder || "")}">${esc(v)}</textarea>`;
   else if (f.type === "select") input = `<select id="${id}" data-f="${f.key}"><option value="">請選擇</option>${f.options.map(o => `<option ${o === v ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
-  else input = `<input type="text" id="${id}" data-f="${f.key}" value="${esc(v)}" placeholder="${esc(f.placeholder || "")}">`;
+  else input = `<input type="${f.type === "tel" ? "tel" : "text"}" ${f.type === "tel" ? 'inputmode="tel" autocomplete="tel"' : ""} id="${id}" data-f="${f.key}" value="${esc(v)}" placeholder="${esc(f.placeholder || "")}">`;
   const full = f.type === "textarea" || f.hint || f.image ? "full" : "";
   const img = f.image ? `<img class="field-img" src="${esc(f.image)}" alt="${esc(f.label)}實拍照" loading="lazy">${f.imageNote ? `<div class="hint">${esc(f.imageNote)}</div>` : ""}` : "";
   return `<div class="field ${full}"><label for="${id}">${esc(f.label)}${req}</label>${img}${input}${f.hint ? `<div class="hint">${esc(f.hint)}</div>` : ""}</div>`;
@@ -182,7 +190,7 @@ function stepDetails() {
   stage.innerHTML = `
     <div class="lbl">方案<span class="req">*</span></div>
     <div id="plans">${planGroups(s)}</div>
-    ${s.methods ? `<div class="field"><div class="lbl">溝通方式<span class="req">*</span></div>
+    ${showMethods() ? `<div class="field"><div class="lbl">溝通方式<span class="req">*</span></div>
       <div class="choices inline">${s.methods.map(m => `<label class="choice"><input type="radio" name="method" value="${esc(m)}" ${state.method === m ? "checked" : ""}><span class="c-main"><span class="c-t">${esc(m)}</span></span></label>`).join("")}</div>
       ${s.methodHint ? `<div class="hint">${esc(s.methodHint)}</div>` : ""}</div>` : ""}
     ${visAddons().length ? `<div class="field"><div class="lbl">加購（可不選）</div>
@@ -199,7 +207,7 @@ function stepDetails() {
       <div class="field full"><label for="c_email">Email<span class="req">*</span></label><input type="email" id="c_email" value="${esc(state.customer.email || "")}" autocomplete="email" inputmode="email" placeholder="example@gmail.com">
         <div class="hint">萬一 LINE 聯絡不上，我還能用 Email 找到你。</div></div>
     </div>
-    <div class="note">📷 需要準備：${s.prepare.map(esc).join("；")}</div>
+    <div class="note">📷 需要準備：${prepList().map(esc).join("；")}</div>
     <div class="note" id="sumLine"></div>
     ${navBtns(1)}`;
 
@@ -211,6 +219,9 @@ function stepDetails() {
     box.querySelectorAll("[data-f]").forEach(el => {
       el.oninput = () => { state.values[el.dataset.f] = el.value; el.classList.remove("invalid"); saveDraft(); };
       if (el.tagName === "SELECT") el.onchange = () => { state.values[el.dataset.f] = el.value; saveDraft(); drawFields(); };
+    });
+    box.querySelectorAll("[data-ag]").forEach(el => el.onchange = () => {
+      const k = el.dataset.ag; state.values[k] = [...box.querySelectorAll(`[data-ag="${k}"]:checked`)].map(x => x.dataset.i).join(","); saveDraft();
     });
     box.querySelectorAll("[data-mf]").forEach(g => g.onchange = () => {
       state.values[g.dataset.mf] = [...g.querySelectorAll("input:checked")].map(i => i.value).join("、"); saveDraft();
@@ -244,8 +255,10 @@ function stepDetails() {
   $("#next").onclick = () => {
     const problems = [];
     if (!state.plan) problems.push(["#plans", "請選擇方案"]);
-    if (s.methods && !state.method) problems.push([".choices.inline", "請選擇溝通方式"]);
-    for (const f of visibleFields()) if (f.required && !String(state.values[f.key] || "").trim()) problems.push(["#f_" + f.key, `請填寫「${f.label}」`]);
+    if (showMethods() && !state.method) problems.push([".choices.inline", "請選擇溝通方式"]);
+    if (!showMethods()) state.method = "";
+    for (const f of visibleFields()) if (f.type === "agree" && String(state.values[f.key] || "").split(",").filter(Boolean).length < f.items.length) problems.push(["#f_" + f.key, `請勾選每一條「${f.label.replace(/（.*）/, "")}」`]);
+    for (const f of visibleFields()) if (f.type !== "agree" && isReq(f) && !String(state.values[f.key] || "").trim()) problems.push(["#f_" + f.key, `請填寫「${f.label}」`]);
     petList().forEach((p, i) => { if (!p.name.trim()) problems.push(["#pet_" + i, `請填寫寵物 ${i + 1} 的名字`]); });
     if (!state.customer.heard) problems.push(["#c_heard", "請選擇你是怎麼知道 Yura 的"]);
     else if (state.customer.heard === "朋友介紹" && !(state.customer.ref || "").trim()) problems.push(["#c_ref", "請填寫介紹你來的朋友"]);
@@ -360,6 +373,7 @@ function rows() {
   if (ad.length) r.push(["加購", ad.map(a => `${a.label} +${money(a.price)}`).join("\n")]);
   visibleFields().forEach(f => {
     if (f.type === "pets") { petList().forEach((p, i) => r.push([`寵物 ${i + 1}`, `${p.name.trim()}${petText(p) ? "（" + petText(p) + "）" : ""}`])); return; }
+    if (f.type === "agree" || f.type === "note") return;
     const v = String(state.values[f.key] || "").trim(); if (v) r.push([f.label.replace(/^\d+\.\s*/, ""), v]);
   });
   if (state.customer.heard) r.push(["怎麼知道 Yura", heardText()]);
@@ -399,7 +413,7 @@ async function submit() {
     petName: (petsField() ? petList().map(p => p.name.trim()).join("、") : String(state.values.petName || "").trim()).slice(0, 200),
     fields: [
       ...petList().map((p, i) => ({ key: "pet" + (i + 1), label: `寵物 ${i + 1}`, value: `${p.name.trim()}${petText(p) ? "（" + petText(p) + "）" : ""}`.slice(0, 300) })),
-      ...visibleFields().filter(f => f.type !== "pets").map(f => ({ key: f.key, label: f.label, value: String(state.values[f.key] || "").trim().slice(0, 3000) }))
+      ...visibleFields().filter(f => f.type !== "pets" && f.type !== "agree" && f.type !== "note").map(f => ({ key: f.key, label: f.label, value: String(state.values[f.key] || "").trim().slice(0, 3000) }))
     ].filter(x => x.value),
     customer: { name: String(state.values.ownerName || "").trim().slice(0, 100), email: (state.customer.email || "").trim().slice(0, 200), heard: heardText() },
     slotIds: hasSlotStep() ? [...state.picks] : [],
@@ -407,7 +421,7 @@ async function submit() {
     slotLabels: hasSlotStep() ? state.picks.map(id => slotLabel(slots.find(x => x.id === id))) : [],
     customTimes: hasSlotStep() && state.noFit ? state.customTimes.trim().slice(0, 1000) : "",
     agreed: true,
-    agreedItems: [...svc().mustKnow.filter((_, i) => state.agreed[i]), "我是毛孩的主要照顧者，也了解「完成全額付款，才算預約成功」。"],
+    agreedItems: [...svc().mustKnow.filter((_, i) => state.agreed[i]), ...visibleFields().filter(f => f.type === "agree").flatMap(f => f.items), "我是毛孩的主要照顧者，也了解「完成全額付款，才算預約成功」。"],
     agreedAt: Date.now()
   };
   try {
@@ -467,7 +481,7 @@ function stepDone() {
       ${!send && h ? `<a class="btn line big" href="${h}" target="_blank" rel="noopener">開啟 LINE</a>` : ""}
     </div>
     ${bankHtml() ? `<h3>② 匯款</h3>${bankHtml()}` : ""}
-    <div class="note">📷 記得準備：${svc().prepare.map(esc).join("；")}</div>
+    <div class="note">📷 記得準備：${prepList().map(esc).join("；")}</div>
     <div class="row-btns"><a class="btn ghost" href="index.html">回到首頁</a></div>`;
   const pd = $("#payDone");
   if (pd) pd.onclick = async () => {

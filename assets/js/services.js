@@ -42,6 +42,10 @@ const CHAT_ADDONS = [
   { key: "chat15", group: "chat", label: "溝通後語音聊天 15 分鐘", price: 500, hint: CHAT_HINT }
 ];
 
+// 離世溝通裡有選超度的方案（只要超度、溝通＋超度、溝通＋超度＋似顏繪）
+const HAS_SALV = st => ["salvation", "salvation-art", "chaodu"].includes(st.plan);
+const HAS_COMM = st => st.plan !== "chaodu"; // 「只要超度」沒有溝通
+
 export const SERVICES = {
   general: {
     key: "general",
@@ -92,15 +96,17 @@ export const SERVICES = {
       { key: "basic", label: "離世溝通", meta: "30 分鐘", price: 2200,
         includes: ["離世溝通 30 分鐘", "提供錄音或文字紀錄"] },
       { key: "salvation", label: "離世溝通＋超度", meta: "離世溝通＋超度科儀", price: 7200,
-        includes: ["離世溝通 30 分鐘", "超度科儀＋儀式照片", "超度後的轉世推算"] }
-    ]),
+        includes: ["離世溝通 30 分鐘", "超度科儀＋儀式照片", "超度後的轉世推算"] },
+      { key: "chaodu", label: "只要超度", meta: "超度科儀・不含溝通・不用選時段", price: 5000, noSlot: true, noMethod: true,
+        includes: ["梅山動物科儀（由金瀾言卿 李道長進行）", "儀式照片", "超度後的轉世推算"] }
+    ], ["chaodu"]),
     methods: ["照片＋視訊", "照片＋語音", "照片＋文字"],
     methodHint: "視訊與語音都會同步錄音並提供錄音紀錄。",
     addons: [
-      ...EXT_ADDONS,
+      ...EXT_ADDONS.map(a => ({ ...a, showIf: HAS_COMM })),
       { key: "rebirth", label: "炁絡筆裁示／動物兵馬打聖杯確認轉世", price: 666,
         hint: "想確認目前的毛孩是不是前一隻回來了。需配合道長時間。" },
-      ...CHAT_ADDONS
+      ...CHAT_ADDONS.map(a => ({ ...a, showIf: HAS_COMM }))
     ],
     mustKnow: [
       "離世後記憶會逐漸模糊，這是正常的。請不要用生前細節反覆驗證我有沒有連上——如果一定需要這樣驗證，建議先不要預約。",
@@ -111,26 +117,41 @@ export const SERVICES = {
       "預約前，請一定要先看完下方的「離世寵物溝通詳細說明書」。每個方案內容不同，看完才知道自己適合選哪一個。"
     ],
     fields: [
-      { key: "petName", label: "毛孩名字", type: "text", required: true },
-      { key: "petInfo", label: "品種與年齡", type: "text", placeholder: "例：柴犬・離世時 12 歲" },
-      { key: "passedTime", label: "離世時間", type: "text", required: true, placeholder: "例：2026 年 9 月初",
+      { key: "petName", label: "動物名字", type: "text", required: true },
+      { key: "petInfo", label: "品種與年齡", type: "text", placeholder: "例：柴犬・離世時 12 歲", required: HAS_SALV },
+      { key: "passedTime", label: "離世的日期時間", type: "text", required: true, placeholder: "例：2026 年 9 月初",
         hint: "選超度的話，請盡量寫到日期與時間，例如 2026/09/03 晚上 10 點。" },
-      { key: "ceremony", label: "火化與法事是否已完成", type: "select", required: true,
+      { key: "ceremony", label: "火化與法事是否已完成", type: "select", required: true, showIf: HAS_COMM,
         options: ["已完成", "尚未完成", "不確定"],
         hint: "如果最想了解的是轉世相關問題，建議在火化與法事完成之後再溝通，資訊會更完整穩定。" },
-      { key: "questions", label: "想詢問的內容", type: "textarea", required: true, placeholder: "最重要的問題請放在前面" },
-      { key: "salvationNote", type: "note", showIf: s => ["salvation", "salvation-art"].includes(s.plan),
-        text: "🕯️ 超度需要飼主的資料：老師會依照這些資料進行事前確認與儀式準備。資料只會用在這次的超度。另外請在 LINE 傳一張飼主的照片。" },
-      { key: "ownerName", label: "飼主姓名", type: "text", required: true, showIf: s => ["salvation", "salvation-art"].includes(s.plan) },
-      { key: "ownerBirth", label: "飼主國曆出生日期、時間", type: "text", required: true, placeholder: "例：1990/05/20 早上 8 點（時間不知道可填不確定）", showIf: s => ["salvation", "salvation-art"].includes(s.plan) },
-      { key: "ownerBirthPlace", label: "飼主出生地", type: "text", required: true, placeholder: "例：台中市", showIf: s => ["salvation", "salvation-art"].includes(s.plan) },
-      { key: "ownerAddress", label: "飼主目前居住地址", type: "text", required: true, showIf: s => ["salvation", "salvation-art"].includes(s.plan) },
-      { key: "message", label: "想對牠說的話", type: "textarea",
-        placeholder: "想念、感謝、道歉、遺憾…都可以交給我傳達",
-        hint: "建議在溝通前先寫一封懺悔信給牠，不用很長，真實就好。" },
+      { key: "questions", label: "想詢問的內容", type: "textarea", required: true, showIf: HAS_COMM, placeholder: "最重要的問題請放在前面" },
+      { key: "salvationNote", type: "note", showIf: HAS_SALV,
+        text: "🕯️【動物超度・請提供以下資料】老師會依照這些資料進行事前確認與儀式準備，資料只會用在這次的超度。" },
+      { key: "salvAgree", type: "agree", label: "超度須知（選了超度要每一條都勾選）", showIf: HAS_SALV, items: [
+        "超度不是強制，沒有做也不代表對不起牠；這是儀式，不是寵物溝通。",
+        "老師會先確認毛孩狀態，還沒準備好會先等待，完成時間無法固定。",
+        "轉世推算只是推估，不能指定物種、不保證回到身邊；不能約定投胎轉世或託夢（因為這不是我能決定的，也不是牠能決定的，這牽扯到因果關係）。",
+        "全額付款後才開始；儀式開始後不能反悔、不退款；需要額外紙錢或供品會先告知，依實際成本計費。"
+      ] },
+      { key: "howPassed", label: "怎麼走的", type: "textarea", required: true, showIf: HAS_SALV, placeholder: "例：腎衰竭，在家裡睡夢中離開" },
+      { key: "message", label: "想對牠說的話（懺悔書）", type: "textarea",
+        placeholder: "想念、感謝、道歉、遺憾…都可以寫下來",
+        hint: "不用很長，真實就好。懺悔書手寫的話，也可以拍照用 LINE 傳給我。" },
+      { key: "ownerName", label: "主人姓名", type: "text", required: true, showIf: HAS_SALV },
+      { key: "ownerBirth", label: "主人出生年月日、時間", type: "text", required: true, placeholder: "例：1990/05/20 早上 8 點（時間不知道可填不確定）", showIf: HAS_SALV },
+      { key: "ownerGender", label: "主人性別", type: "select", required: true, options: ["女", "男"], showIf: HAS_SALV },
+      { key: "ownerCity", label: "主人目前在哪個城市", type: "text", required: true, placeholder: "例：台中市", showIf: HAS_SALV },
+      { key: "ownerIdNo", label: "主人身分證字號", type: "text", required: true, showIf: HAS_SALV, hint: "只有 Yura 看得到，只用在這次超度。" },
+      { key: "ownerPhone", label: "主人聯絡電話", type: "tel", required: true, showIf: HAS_SALV },
+      { key: "recvName", label: "收件人姓名", type: "text", required: true, showIf: HAS_SALV },
+      { key: "recvPhone", label: "收件人手機", type: "tel", required: true, showIf: HAS_SALV },
+      { key: "recvAddress", label: "可收件的地址", type: "text", required: true, showIf: HAS_SALV },
+      { key: "salvationAfter", type: "note", showIf: HAS_SALV,
+        text: "📷 另外請附照片：動物的正面清晰照、主人的自拍照（懺悔書手寫的話也可以拍照），送出後用 LINE 傳給我。另外我這邊會再跟你確認：牠有沒有什麼執念、你想不想一併燒什麼東西。" },
       ...ART_FIELDS
     ],
-    prepare: ["清楚、能辨識毛孩樣貌的照片（送出後回 LINE 傳給我）", "一封想對牠說的懺悔信（建議）", "選超度的話：飼主的照片"]
+    prepare: ["動物的正面清晰照（送出後回 LINE 傳給我）", "一封想對牠說的懺悔信（建議）"],
+    prepareIf: [[HAS_SALV, ["動物的正面清晰照、主人的自拍照（送出後回 LINE 傳給我）", "懺悔書（手寫的話可以拍照）"]]]
   },
 
   search: {
@@ -236,43 +257,11 @@ export const SERVICES = {
       { key: "topic", label: "想聊什麼", type: "textarea", placeholder: "可以留空，先讓我知道大概想聊的方向" }
     ],
     prepare: ["安靜、收訊好的地方，時間到了我會用 LINE 語音打給你"]
-  },
-  salvation: {
-    key: "salvation",
-    kicker: "離世毛孩・超度",
-    name: "毛孩超度",
-    icon: "🕯️",
-    short: "由金瀾言卿 李道長進行梅山動物科儀，為離世的毛孩引路接引，含超度後的轉世推算。",
-    detailUrl: "https://yura-pet.github.io/-yura-pet-deceased/chaodu.html",
-    slot: "none",
-    plans: [
-      { key: "only", label: "超度科儀", meta: "含儀式照片・超度後的轉世推算", price: 5000,
-        includes: ["梅山動物科儀（由金瀾言卿 李道長進行）", "儀式照片", "超度後的轉世推算"] }
-    ],
-    addons: [],
-    mustKnow: [
-      "超度不是強制選項，沒有做也不代表對不起牠。這是一套有宗教信仰背景的儀式，不是寵物溝通。",
-      "老師會先確認毛孩的狀態；如果牠還沒準備好，會先等待，之後再安排儀式日期，完成時間無法固定。",
-      "轉世推算只是大致方向與時間的推估，不能指定物種，也不能保證一定回到你身邊；不能約定投胎轉世或託夢（因為這不是我能決定的，也不是牠能決定的，這牽扯到因果關係）。",
-      "需完成「全額付款」才會開始；儀式一旦開始進行就不能反悔、不退款。若需要額外的紙錢或供品，會先告知並依實際成本計費。"
-    ],
-    fields: [
-      { key: "petName", label: "毛孩名字", type: "text", required: true },
-      { key: "petInfo", label: "毛孩種類", type: "text", placeholder: "例：米克斯貓、柴犬" },
-      { key: "passedTime", label: "離世日期與時間", type: "text", required: true, placeholder: "例：2026/09/03 晚上 10 點（時間不知道可寫不確定）" },
-      { key: "salvationNote", type: "note",
-        text: "🕯️ 超度需要飼主的資料：老師會依照這些資料進行事前確認與儀式準備，資料只會用在這次的超度。" },
-      { key: "ownerName", label: "飼主姓名", type: "text", required: true },
-      { key: "ownerBirth", label: "飼主國曆出生日期、時間", type: "text", required: true, placeholder: "例：1990/05/20 早上 8 點（時間不知道可填不確定）" },
-      { key: "ownerBirthPlace", label: "飼主出生地", type: "text", required: true, placeholder: "例：台中市" },
-      { key: "ownerAddress", label: "飼主目前居住地址", type: "text", required: true },
-      { key: "message", label: "想寫給牠的信", type: "textarea", placeholder: "感謝、歉意、想念，或來不及說的話都可以（可以留空）" }
-    ],
-    prepare: ["毛孩的照片、飼主的照片（送出後回 LINE 傳給我）", "一封想對牠說的信（建議）"]
   }
+
 };
 
-export const SERVICE_ORDER = ["general", "deceased", "salvation", "search", "illustration", "chat"];
+export const SERVICE_ORDER = ["general", "deceased", "search", "illustration", "chat"];
 
 export const STATUS = {
   new:       { label: "待確認",        tone: "new",   desc: "已收到你的預約，Yura 會盡快回覆可安排的時間。" },
