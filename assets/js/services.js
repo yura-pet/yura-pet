@@ -236,10 +236,43 @@ export const SERVICES = {
       { key: "topic", label: "想聊什麼", type: "textarea", placeholder: "可以留空，先讓我知道大概想聊的方向" }
     ],
     prepare: ["安靜、收訊好的地方，時間到了我會用 LINE 語音打給你"]
+  },
+  salvation: {
+    key: "salvation",
+    kicker: "離世毛孩・超度",
+    name: "毛孩超度",
+    icon: "🕯️",
+    short: "由金瀾言卿 李道長進行梅山動物科儀，為離世的毛孩引路接引，含超度後的轉世推算。",
+    detailUrl: "https://yura-pet.github.io/-yura-pet-deceased/chaodu.html",
+    slot: "none",
+    plans: [
+      { key: "only", label: "超度科儀", meta: "含儀式照片・超度後的轉世推算", price: 5000,
+        includes: ["梅山動物科儀（由金瀾言卿 李道長進行）", "儀式照片", "超度後的轉世推算"] }
+    ],
+    addons: [],
+    mustKnow: [
+      "超度不是強制選項，沒有做也不代表對不起牠。這是一套有宗教信仰背景的儀式，不是寵物溝通。",
+      "老師會先確認毛孩的狀態；如果牠還沒準備好，會先等待，之後再安排儀式日期，完成時間無法固定。",
+      "轉世推算只是大致方向與時間的推估，不能指定物種，也不能保證一定回到你身邊；不能約定投胎轉世或託夢（因為這不是我能決定的，也不是牠能決定的，這牽扯到因果關係）。",
+      "需完成「全額付款」才會開始；儀式一旦開始進行就不能反悔、不退款。若需要額外的紙錢或供品，會先告知並依實際成本計費。"
+    ],
+    fields: [
+      { key: "petName", label: "毛孩名字", type: "text", required: true },
+      { key: "petInfo", label: "毛孩種類", type: "text", placeholder: "例：米克斯貓、柴犬" },
+      { key: "passedTime", label: "離世日期與時間", type: "text", required: true, placeholder: "例：2026/09/03 晚上 10 點（時間不知道可寫不確定）" },
+      { key: "salvationNote", type: "note",
+        text: "🕯️ 超度需要飼主的資料：老師會依照這些資料進行事前確認與儀式準備，資料只會用在這次的超度。" },
+      { key: "ownerName", label: "飼主姓名", type: "text", required: true },
+      { key: "ownerBirth", label: "飼主國曆出生日期、時間", type: "text", required: true, placeholder: "例：1990/05/20 早上 8 點（時間不知道可填不確定）" },
+      { key: "ownerBirthPlace", label: "飼主出生地", type: "text", required: true, placeholder: "例：台中市" },
+      { key: "ownerAddress", label: "飼主目前居住地址", type: "text", required: true },
+      { key: "message", label: "想寫給牠的信", type: "textarea", placeholder: "感謝、歉意、想念，或來不及說的話都可以（可以留空）" }
+    ],
+    prepare: ["毛孩的照片、飼主的照片（送出後回 LINE 傳給我）", "一封想對牠說的信（建議）"]
   }
 };
 
-export const SERVICE_ORDER = ["general", "deceased", "search", "illustration", "chat"];
+export const SERVICE_ORDER = ["general", "deceased", "salvation", "search", "illustration", "chat"];
 
 export const STATUS = {
   new:       { label: "待確認",        tone: "new",   desc: "已收到你的預約，Yura 會盡快回覆可安排的時間。" },
