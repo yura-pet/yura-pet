@@ -146,9 +146,6 @@ export const SERVICES = {
       { key: "ownerCity", label: "主人目前在哪個城市", type: "text", required: true, placeholder: "例：台中市", showIf: HAS_SALV },
       { key: "ownerIdNo", label: "主人身分證字號", type: "text", required: true, showIf: HAS_SALV, hint: "只有 Yura 看得到，只用在這次超度。" },
       { key: "ownerPhone", label: "主人聯絡電話", type: "tel", required: true, showIf: HAS_SALV },
-      { key: "recvName", label: "收件人姓名", type: "text", required: true, showIf: HAS_SALV },
-      { key: "recvPhone", label: "收件人手機", type: "tel", required: true, showIf: HAS_SALV },
-      { key: "recvAddress", label: "可收件的地址", type: "text", required: true, showIf: HAS_SALV },
       { key: "salvationAfter", type: "note", showIf: HAS_SALV,
         text: "📷 另外請附照片：動物的正面清晰照、主人的自拍照（懺悔書手寫的話也可以拍照），送出後用 LINE 傳給我。另外我這邊會再跟你確認：牠有沒有什麼執念、你想不想一併燒什麼東西。" },
       ...ART_FIELDS
