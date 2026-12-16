@@ -47,7 +47,7 @@ const HAS_SALV = st => ["salvation", "salvation-art", "chaodu"].includes(st.plan
 const HAS_COMM = st => st.plan !== "chaodu"; // 「只要超度」沒有溝通
 
 // 超度做完會拿到的東西
-const SALV_GETS = ["道長的返圖", "針對懺悔書，道長給的一段簡短溝通內容與狀況回報", "超度之後的轉世方向（要真的送走了才有）", "超度符寄到收件地址（等於是小動物發給飼主的平安符）"];
+const SALV_GETS = ["道長的返圖", "針對懺悔書，道長給的一段簡短溝通內容與狀況回報", "超度之後的轉世方向（要真的送走了才有）", "道長為毛孩進行點燈儀式（點亮清潔平安燈）"];
 
 export const SERVICES = {
   general: {
