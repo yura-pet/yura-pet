@@ -263,7 +263,7 @@ details summary{cursor:pointer;color:var(--soft);padding:8px 0;min-height:44px;d
   <section class="view" id="v-home">
     <div class="hello" id="hello">你好</div>
     <p class="sub" id="todayStr"></p>
-    <div id="importBox"></div><div id="fixBox"></div>
+    <div id="importBox"></div><div id="fixBox"></div><div id="schedBox"></div>
     <div id="homeAlerts"></div>
     <div class="card" style="margin-bottom:16px">
       <h2>常忘記的事 <span class="small muted" id="fgCount"></span></h2>
@@ -522,7 +522,7 @@ function rHome(){
     return `<div class="wd ${day===t?"today":""}"><div class="blocks">${ts.sort((a,b)=>b.done-a.done).map(x=>`<span class="blk ${x.done?"on":""}" title="${esc(ttl(x))}"></span>`).join("")}</div><span class="lb">${WK[(i+1)%7]}</span><span class="lb">${n}/${ts.length}</span></div>`}).join("");
   $("#weekNum").textContent=`完成 ${dn} / ${tot}`;
   $("#weekBar").style.width=tot?Math.round(dn/tot*100)+"%":"0";
-  renderImport();renderFix();renderSlots();
+  renderImport();renderFix();renderSched();renderSlots();
   const np=all("pending").filter(p=>!p.skipped);
   const crs=all("course").sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
   $("#homePending").innerHTML=`<h2>等妳處理</h2>
@@ -794,6 +794,8 @@ document.addEventListener("click",e=>{
   if(a==="skipDay"){skipDay(id);closeModal();render(true);toast("這天刪掉了");return}
   if(a==="doImport")return doImport(g);
   if(a==="doFix")return doFix(g);
+  if(a==="doSched")return doSched(g);
+  if(a==="noSched"){const d={id:"meta_sched_1218",type:"meta",data:{skipped:true},updatedAt:Date.now()};RAW.set(d.id,d);write(d.id,d);render(true);return}
   if(a==="stR"){stR=stR===g.dataset.v?"":g.dataset.v;stK="";render(true);return}
   if(a==="stK"){stK=stK===g.dataset.v?"":g.dataset.v;stR="";render(true);return}
   if(a==="stClear"){stR=stK="";render(true);return}
@@ -1116,6 +1118,7 @@ function fixPlan(){
 }
 function renderFix(){
   const box=$("#fixBox");if(!box)return;
+  box.innerHTML="";return; // 12/17 改成下面「套用新排程」一起處理
   if(RAW.has("meta_fix_carousel")||!F){box.innerHTML="";return}
   const {dels,adds}=fixPlan();
   if(!dels.length&&!adds.length){box.innerHTML="";return}
@@ -1135,6 +1138,76 @@ async function doFix(btn){
     const meta={id:"meta_fix_carousel",type:"meta",data:{deleted:dels.length,added:adds.length,at:today()},updatedAt:Date.now()};b.set(F.fs.doc(F.db,"plans",meta.id),meta);
     await b.commit();dels.forEach(id=>RAW.delete(id));adds.forEach(p=>RAW.set(p.id,p));RAW.set(meta.id,meta);rebuild();render(true);toast("改好了");
   }catch(e){console.error(e);btn.disabled=false;btn.textContent="套用";toast(e.code==="permission-denied"?"沒有權限，請用後台帳號登入":"沒改成功，請再試一次")}
+}
+
+/* ---------- 新固定排程（12/17 妳說的）：12/18 到 2027/1/17 ---------- */
+const SCHED_END="2027-01-17";
+const S_MEDIA="自媒體經營",S_OTHER="其他安排";
+// [date, time, title, category, repeat, wd]
+const SCHED=[
+ ["2026-12-18","","拍一支畫畫影片",S_MEDIA],
+ ["2026-12-18","","整理精選動態（拍完畫畫之後）",S_MEDIA],
+ ["2026-12-19","","整理精選動態",S_MEDIA],
+ ["2026-12-20","","整理精選動態",S_MEDIA],
+ ["2026-12-20","","看這週 5 支文案",S_MEDIA],
+ ["2026-12-18","","發限動 9 篇",S_MEDIA,"daily"],
+ ["2026-12-21","","拍人設＋營銷，拍完交出去剪",S_MEDIA,"weekly",[1]],
+ ["2026-12-22","","畫畫（錄影）",S_MEDIA,"weekly",[2,4]],
+ ["2026-12-23","","回土城",S_OTHER,"weekly",[3]],
+ ["2026-12-25","早上","去貓舍",S_OTHER,"weekly",[5]],
+ ["2026-12-26","","整理精選動態",S_MEDIA,"weekly",[6]],
+ ["2026-12-27","","看文案、剪片",S_MEDIA,"weekly",[0]],
+ ["2026-12-21","19:00","發片・引流（12/18 畫的那支）",S_MEDIA],
+ ["2026-12-22","19:00","發片・人設",S_MEDIA,"weekly",[2]],
+ ["2026-12-24","19:00","發片・營銷",S_MEDIA,"weekly",[4]],
+ ["2026-12-25","19:00","發片・引流（12/22 畫的那支）",S_MEDIA],
+ ["2026-12-28","19:00","發片・引流",S_MEDIA,"weekly",[1,3,5]],
+ ["2026-12-21","","寫完定位 10 問",S_MEDIA],
+ ["2026-12-21","","改名稱、Bio、精選動態",S_MEDIA],
+ ["2026-12-21","","拍置頂「我是誰」",S_MEDIA],
+ ["2026-12-28","","拍置頂「理解毛孩，放下執念」",S_MEDIA],
+ ["2026-12-28","","「個案故事」精選上架",S_MEDIA],
+ ["2027-01-04","","開陪跑班候補登記",S_MEDIA],
+ ["2027-01-11","","回顧哪支私訊最多，看新增追蹤、收藏分享、私訊數",S_MEDIA]
+];
+const isTueClass=p=>!p.type&&/課/.test(p.title||"")&&!/文案|課程進度/.test(p.title||"")&&((p.repeat==="weekly"&&(p.wd||[]).map(Number).includes(2))||(!p.repeat&&p.date>="2026-12-18"&&pd(p.date).getDay()===2&&!p.done));
+const isCarousel=p=>!p.type&&/輪播/.test(p.title||"")&&(p.repeat?true:(p.date>="2026-12-18"&&!p.done));
+function schedPlan(){
+  const now=Date.now(),plans=[...RAW.values()].filter(p=>!p.type);
+  const del=[...plans.filter(isOldVideo).map(p=>[p,"訪綱影片／發一支影片"]),...plans.filter(isTueClass).map(p=>[p,"週二晚上的課"]),...plans.filter(isCarousel).map(p=>[p,"輪播貼文"])];
+  const seen=new Set(),dels=del.filter(([p])=>!seen.has(p.id)&&seen.add(p.id));
+  const adds=SCHED.filter(([d,,ti,,rp])=>!plans.some(p=>norm(p.title)===norm(ti)&&(rp?p.repeat===rp:p.date===d))).map(([date,time,title,category,repeat="",wd=[]],i)=>
+    ({id:"sch"+now.toString(36)+i,title,contact:"",what:title,channel:"",category,kind:category===S_OTHER?"life":"work",date,time,note:"",todo:!hm(time),done:false,doneAt:0,
+      repeat,wd,until:repeat?SCHED_END:"",skip:{},doneDates:{},createdAt:now,updatedAt:now,from:"新固定排程"}));
+  return {dels,adds};
+}
+const wdTxt=x=>x[4]==="daily"?"每天":x[4]==="weekly"?"每週"+x[5].map(i=>WK[i]).join("、"):mds(x[0]);
+function renderSched(){
+  const box=$("#schedBox");if(!box)return;
+  if(RAW.has("meta_sched_1218")||!F){box.innerHTML="";return}
+  const {dels,adds}=schedPlan();
+  if(!dels.length&&!adds.length){box.innerHTML="";return}
+  const addSet=new Set(adds.map(a=>a.title));
+  const li=SCHED.filter(x=>addSet.has(x[2])).map(x=>`<li>${esc(wdTxt(x))}${x[1]?" "+esc(x[1]):""}：${esc(x[2])}</li>`).join("");
+  const endIt=(p,why)=>p.repeat&&why!=="訪綱影片／發一支影片";
+  const dl=dels.map(([p,why])=>`<li>${esc(p.title)}（${endIt(p,why)?"12/18 起停掉，之前的留著":p.repeat?"重複的整串":mds(p.date)}・${why}）</li>`).join("");
+  box.innerHTML=`<div class="card" style="margin-bottom:16px"><h2>套用新排程（12/18 到 1/17）</h2>
+    <p class="small" style="margin:0 0 6px">按「套用新排程」會一次做好下面的事。重複的行程排到 1/17。</p>
+    ${adds.length?`<details open><summary class="small"><b>會加上 ${adds.length} 項</b></summary><ul class="small" style="margin:6px 0 10px;padding-left:20px">${li}</ul></details>`:""}
+    ${dels.length?`<details open><summary class="small"><b>會刪掉或停掉 ${dels.length} 項</b>（刪掉的拿不回來）</summary><ul class="small" style="margin:6px 0 10px;padding-left:20px">${dl}</ul><p class="small muted" style="margin:0 0 10px">妳說輪播先不用，所以 12/18 以後還沒做的輪播貼文也一起刪。</p></details>`:""}
+    <div class="row"><button class="pri" data-act="doSched">套用新排程</button><button class="sm ghost" data-act="noSched">不用了</button></div></div>`;
+}
+async function doSched(btn){
+  const {dels,adds}=schedPlan();btn.disabled=true;btn.textContent="套用中…";
+  try{
+    const b=F.fs.writeBatch(F.db);
+    const ended=[];
+    dels.forEach(([p,why])=>{if(p.repeat&&why!=="訪綱影片／發一支影片"){const n={...p,until:"2026-12-17",updatedAt:Date.now()};ended.push(n);b.set(F.fs.doc(F.db,"plans",p.id),JSON.parse(JSON.stringify(n)))}else b.delete(F.fs.doc(F.db,"plans",p.id))});
+    adds.forEach(p=>b.set(F.fs.doc(F.db,"plans",p.id),p));
+    const meta={id:"meta_sched_1218",type:"meta",data:{deleted:dels.length,added:adds.length,at:today()},updatedAt:Date.now()};b.set(F.fs.doc(F.db,"plans",meta.id),meta);
+    if(!RAW.has("meta_fix_carousel"))b.set(F.fs.doc(F.db,"plans","meta_fix_carousel"),{id:"meta_fix_carousel",type:"meta",data:{replacedBy:"meta_sched_1218"},updatedAt:Date.now()});
+    await b.commit();dels.forEach(([p])=>RAW.delete(p.id));ended.forEach(p=>RAW.set(p.id,p));adds.forEach(p=>RAW.set(p.id,p));RAW.set(meta.id,meta);rebuild();render(true);toast(`新排程放好了，加了 ${adds.length} 項`);
+  }catch(e){console.error(e);btn.disabled=false;btn.textContent="套用新排程";toast(e.code==="permission-denied"?"沒有權限，請用後台帳號登入":"沒套用成功，請再試一次")}
 }
 
 /* ---------- 把原本「Yura 行程表」的行程放進來（只做一次）---------- */
@@ -1171,8 +1244,7 @@ const OLD=[
  ["2027-05-05","","big","記得祝姐姐生日快樂",""],["2027-10-30","","big","記得祝親弟生日快樂",""],
  ["2027-03-20","","big","Kiyo 生日・記得幫牠做點事",""],["2027-04-20","","big","suchan 生日・記得幫牠做點事",""],
  ["2026-12-04","拍片","work","拍 Reels","",{repeat:"weekly",wd:[2,4,6]}],
- ...CAROUSEL
-];
+ ];
 const norm=x=>String(x||"").replace(/[\s・｜|（）()，,]/g,"");
 function oldPlans(){
   const t=today(),now=Date.now(),have=[...RAW.values()].filter(p=>!p.type);
