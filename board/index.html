@@ -560,8 +560,8 @@ function rCal(){
   const t=today();const tasks=all("task");let h=["一","二","三","四","五","六","日"].map(w=>`<div class="wk">${w}</div>`).join("");
   for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);const s=ds(d);
     if(i===35&&d.getMonth()!==m)break;
-    const ev=tasks.filter(x=>x.date===s).sort((a,b)=>(!!a.series-!!b.series)||byTime(a,b));
-    h+=`<button class="cell ${d.getMonth()!==m?"out":""} ${s===t?"today":""} ${s===selDate?"sel":""}" data-day="${s}" aria-label="${md(s)}，${ev.length} 件事"><span class="dn">${d.getDate()}</span>${ev.slice(0,3).map(x=>`<span class="ev ${x.done?"d":""} ${x.time?"":"todo"}" style="--k:${catColor(cat(x))}">${x.time?esc(x.time)+" ":"○ "}${esc(x.ro==="art"?"🎨"+(x.a.pet||x.contact):x.contact||x.what||"")}</span>`).join("")}${ev.length>3?`<span class="more">還有 ${ev.length-3} 件</span>`:""}</button>`}
+    const ev=tasks.filter(x=>x.date===s).sort(byTime);
+    h+=`<button class="cell ${d.getMonth()!==m?"out":""} ${s===t?"today":""} ${s===selDate?"sel":""}" data-day="${s}" aria-label="${md(s)}，${ev.length} 件事"><span class="dn">${d.getDate()}</span>${ev.map(x=>`<span class="ev ${x.done?"d":""} ${x.time?"":"todo"}" style="--k:${catColor(cat(x))}">${x.time?esc(x.time)+" ":"○ "}${esc(x.ro==="art"?"🎨"+(x.a.pet||x.contact):x.contact||x.what||"")}</span>`).join("")}</button>`}
   $("#calGrid").innerHTML=h;
   const dd=pd(selDate);$("#dayTitle").textContent=md(selDate)+" 星期"+WK[dd.getDay()];
   const list=tasks.filter(x=>x.date===selDate).sort(byTime);
