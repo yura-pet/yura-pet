@@ -796,6 +796,7 @@ document.addEventListener("click",e=>{
   if(a==="doImport")return doImport(g);
   if(a==="doFix")return doFix(g);
   if(a==="doSched")return doSched(g);
+  if(a==="fixSat"){(async()=>{try{const b=F.fs.writeBatch(F.db);const ch=[...RAW.values()].filter(p=>!p.type&&p.title==="看人設＋營銷文案").map(p=>({...p,title:"想人設＋營銷文案素材，傳給 Claude",what:"想人設＋營銷文案素材，傳給 Claude",updatedAt:Date.now()}));ch.forEach(n=>b.set(F.fs.doc(F.db,"plans",n.id),JSON.parse(JSON.stringify(n))));await b.commit();ch.forEach(n=>RAW.set(n.id,n));rebuild();render(true);toast("週六早上改好了")}catch(e){console.error(e);toast("沒改成功，請再試一次")}})();return}
   if(a==="noSched"){const d={id:"meta_sched_1218",type:"meta",data:{skipped:true},updatedAt:Date.now()};RAW.set(d.id,d);write(d.id,d);render(true);return}
   if(a==="stR"){stR=stR===g.dataset.v?"":g.dataset.v;stK="";render(true);return}
   if(a==="stK"){stK=stK===g.dataset.v?"":g.dataset.v;stR="";render(true);return}
@@ -1153,7 +1154,7 @@ const SCHED=[
  ["2026-12-18","","發限動 9 篇",S_MEDIA,"daily"],
  ["2026-12-21","","拍人設＋營銷，拍完交出去剪",S_MEDIA,"weekly",[1]],
  ["2026-12-21","","拍天使傳聲機感謝影片（跟人設＋營銷一起拍）","自媒體課程"],
- ["2026-12-19","早上","看人設＋營銷文案",S_MEDIA,"weekly",[6]],
+ ["2026-12-19","早上","想人設＋營銷文案素材，傳給 Claude",S_MEDIA,"weekly",[6]],
  ["2026-12-21","早上","看畫畫旁白×2",S_MEDIA,"weekly",[1]],
  ["2026-12-23","早上","看畫畫旁白×1",S_MEDIA,"weekly",[3]],
  ["2026-12-22","","畫畫（錄 2 支）",S_MEDIA,"weekly",[2]],
@@ -1192,7 +1193,12 @@ function renderSched(){
   const boxes=[$("#schedBox"),$("#schedBoxCal")].filter(Boolean);if(!boxes.length)return;
   const setAll=h=>boxes.forEach(b=>b.innerHTML=h);
   const mt=RAW.get("meta_sched_1218");
-  if((mt&&!(mt.data&&mt.data.skipped))||!F){setAll("");return}
+  if(!F){setAll("");return}
+  if(mt&&!(mt.data&&mt.data.skipped)){
+    const old=[...RAW.values()].filter(p=>!p.type&&p.title==="看人設＋營銷文案");
+    setAll(old.length?`<div class="card" style="margin-bottom:16px;border:2px solid var(--deep)"><h2>改一下週六早上的事</h2>
+      <p class="small" style="margin:0 0 10px">週六早上「看人設＋營銷文案」改成「想人設＋營銷文案素材，傳給 Claude」，從 12/19 開始。</p>
+      <div class="row"><button class="pri" data-act="fixSat">改好</button></div></div>`:"");return}
   const {dels,adds}=schedPlan();
   if(!dels.length&&!adds.length){setAll("");return}
   const addSet=new Set(adds.map(a=>a.title));
