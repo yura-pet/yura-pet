@@ -1160,6 +1160,12 @@ const SCHED=[
  ["2027-01-15","","畫畫（多錄 1 支，給週六加發）",S_MEDIA],
  ["2027-01-10","19:00","發片・引流（加發）",S_MEDIA],
  ["2027-01-17","19:00","發片・引流（加發）",S_MEDIA],
+ ["2027-01-25","","對發票",S_OTHER],
+ ["2027-03-25","","對發票",S_OTHER],
+ ["2027-05-25","","對發票",S_OTHER],
+ ["2027-07-25","","對發票",S_OTHER],
+ ["2027-09-25","","對發票",S_OTHER],
+ ["2027-11-25","","對發票",S_OTHER],
  ["2026-12-19","早上","想人設＋營銷文案素材，傳給 Claude",S_MEDIA,"weekly",[6]],
  ["2026-12-21","早上","看畫畫旁白×2",S_MEDIA,"weekly",[1]],
  ["2026-12-23","早上","看畫畫旁白×1",S_MEDIA,"weekly",[3]],
@@ -1195,7 +1201,7 @@ function schedPlan(){
   return {dels,adds};
 }
 const wdTxt=x=>x[4]==="daily"?"每天":x[4]==="weekly"?"每週"+x[5].map(i=>WK[i]).join("、"):mds(x[0]);
-const SCHED_V=3;
+const SCHED_V=4;
 const RENAME={"看人設＋營銷文案":"想人設＋營銷文案素材，傳給 Claude","拍天使傳聲機感謝影片（跟人設＋營銷一起拍）":"拍天使傳聲機推薦影片（跟人設＋營銷一起拍）"};
 let autoBusy=false,autoDone=false;
 async function autoSched(){
