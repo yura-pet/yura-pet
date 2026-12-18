@@ -1150,11 +1150,12 @@ const SCHED=[
  ["2026-12-18","","發限動 9 篇",S_MEDIA,"daily"],
  ["2026-12-19","","今天做｜畫置頂 1 人設影片",S_MEDIA],
  ["2026-12-19","","今天做｜看置頂 1、2 文案",S_MEDIA],
- ["2026-12-19","","今天做｜錄置頂 1 旁白",S_MEDIA],
+ ["2026-12-19","","今天做｜錄旁白（Kumo＋置頂 1）",S_MEDIA],
  ["2026-12-20","","整理｜後台和預約系統",S_OTHER],
  ["2026-12-20","","整理｜剪 12/18 Kumo（週一發，先剪）和 12/19 置頂 1",S_MEDIA],
  ["2026-12-21","","今天做｜錄口播（天使傳聲機推薦）",S_MEDIA],
  ["2026-12-21","","今天做｜畫置頂 2（kiyo 和書醬）＋錄旁白",S_MEDIA],
+ ["2026-12-21","","今天做｜錄 slogan 口播",S_MEDIA],
  ["2026-12-21","","整理｜剪推薦影片","自媒體課程"],
  ["2026-12-28","","今天做｜錄口播",S_MEDIA,"weekly",[1]],
  ["2026-12-21","","今天做｜看週二畫畫文案",S_MEDIA,"weekly",[1]],
@@ -1204,7 +1205,7 @@ function schedPlan(){
   return {dels,adds};
 }
 const wdTxt=x=>x[4]==="daily"?"每天":x[4]==="weekly"?"每週"+x[5].map(i=>WK[i]).join("、"):mds(x[0]);
-const SCHED_V=7;
+const SCHED_V=8;
 let SCHED_KEEP=null;
 const isOldReels=p=>!p.type&&p.repeat&&/拍\s*reels/i.test(p.title||"")&&p.from!=="新固定排程";
 let autoBusy=false,autoDone=false;
