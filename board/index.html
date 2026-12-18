@@ -1154,10 +1154,8 @@ const SCHED=[
  ["2026-12-20","","整理｜改預約系統：溝通＋似顏繪合成一個方案、調整價錢呈現",S_OTHER],
  ["2026-12-20","","整理｜設定同學給的自動回覆",S_OTHER],
  ["2026-12-20","","整理｜剪 12/18 Kumo（週一發，先剪）和 12/19 置頂 1",S_MEDIA],
- ["2026-12-21","","今天做｜錄口播（天使傳聲機推薦）",S_MEDIA],
  ["2026-12-21","","今天做｜畫置頂 2（kiyo 和書醬）＋錄旁白",S_MEDIA],
  ["2026-12-21","","今天做｜錄 slogan 口播",S_MEDIA],
- ["2026-12-21","","整理｜剪推薦影片","自媒體課程"],
  ["2026-12-28","","今天做｜錄口播",S_MEDIA,"weekly",[1]],
  ["2026-12-21","","今天做｜看週二畫畫文案",S_MEDIA,"weekly",[1]],
  ["2026-12-22","","今天做｜畫 2 支",S_MEDIA,"weekly",[2,4]],
@@ -1173,10 +1171,13 @@ const SCHED=[
  ["2026-12-27","","今天做｜寫下週文案",S_MEDIA,"weekly",[0]],
  ["2026-12-21","19:00","發片｜Kumo（12/18 畫的・引流）",S_MEDIA],
  ["2026-12-22","19:00","發片｜置頂 1 我是誰（人設）",S_MEDIA],
- ["2026-12-23","19:00","發片｜天使傳聲機推薦（口播）","自媒體課程"],
+ ["2026-12-23","19:00","發片｜引流（12/22 畫的）",S_MEDIA],
  ["2026-12-24","19:00","發片｜置頂 2 營銷（畫畫）",S_MEDIA],
  ["2026-12-25","19:00","發片｜引流（週二畫的）",S_MEDIA],
- ["2026-12-28","19:00","發片｜引流（畫畫）",S_MEDIA,"weekly",[1,3,5]],
+ ["2026-12-28","19:00","發片｜引流（畫畫）",S_MEDIA,"weekly",[1,3,5],{"2026-12-30":true}],
+ ["2026-12-28","","今天做｜錄天使傳聲機推薦口播","自媒體課程"],
+ ["2026-12-29","","整理｜剪天使傳聲機推薦影片","自媒體課程"],
+ ["2026-12-30","19:00","發片｜天使傳聲機推薦影片","自媒體課程"],
  ["2026-12-29","19:00","發片｜人設（畫畫）",S_MEDIA,"weekly",[2]],
  ["2026-12-31","19:00","發片｜營銷（口播）",S_MEDIA,"weekly",[4]],
  ["2027-01-10","19:00","發片｜引流（備用片）",S_MEDIA],
@@ -1200,13 +1201,13 @@ function schedPlan(){
   const now=Date.now(),plans=[...RAW.values()].filter(p=>!p.type);
   const del=[...plans.filter(isOldVideo).map(p=>[p,"訪綱影片／發一支影片"]),...plans.filter(isTueClass).map(p=>[p,"週二晚上的課"]),...plans.filter(isCarousel).map(p=>[p,"輪播貼文"])];
   const seen=new Set(),dels=del.filter(([p])=>!seen.has(p.id)&&seen.add(p.id));
-  const adds=SCHED.filter(([d,,ti,,rp])=>!plans.some(p=>norm(p.title)===norm(ti)&&(rp?p.repeat===rp:p.date===d))).map(([date,time,title,category,repeat="",wd=[]],i)=>
+  const adds=SCHED.filter(([d,,ti,,rp])=>!plans.some(p=>norm(p.title)===norm(ti)&&(rp?p.repeat===rp:p.date===d))).map(([date,time,title,category,repeat="",wd=[],skip={}],i)=>
     ({id:"sch"+now.toString(36)+i,title,contact:"",what:title,channel:"",category,kind:category===S_OTHER?"life":"work",date,time,note:"",todo:!hm(time),done:false,doneAt:0,
-      repeat,wd,until:repeat?SCHED_END:"",skip:{},doneDates:{},createdAt:now,updatedAt:now,from:"新固定排程"}));
+      repeat,wd,until:repeat?SCHED_END:"",skip:{...skip},doneDates:{},createdAt:now,updatedAt:now,from:"新固定排程"}));
   return {dels,adds};
 }
 const wdTxt=x=>x[4]==="daily"?"每天":x[4]==="weekly"?"每週"+x[5].map(i=>WK[i]).join("、"):mds(x[0]);
-const SCHED_V=9;
+const SCHED_V=10;
 let SCHED_KEEP=null;
 const isOldReels=p=>!p.type&&p.repeat&&/拍\s*reels/i.test(p.title||"")&&p.from!=="新固定排程";
 let autoBusy=false,autoDone=false;
@@ -1226,6 +1227,8 @@ async function autoSched(){
       const old=(p.from==="新固定排程"&&!SCHED_KEEP.has(p.title))||isOldReels(p);if(!old)continue;
       if(p.repeat){if(p.date<="2026-12-18"){if(!p.until||p.until>"2026-12-18"){put({...p,until:"2026-12-18",updatedAt:now});n++}}else del(p)}
       else if(p.date>="2026-12-19"&&!p.done)del(p)}
+    // 固定項目要跳過的日子（例如 12/30 改發推薦影片）
+    SCHED.filter(x=>x[6]).forEach(([,,ti,,rp,,sk])=>{for(const p of [...RAW.values()])if(!p.type&&p.from==="新固定排程"&&p.title===ti&&p.repeat===rp&&Object.keys(sk).some(k=>!(p.skip||{})[k])){put({...p,skip:{...(p.skip||{}),...sk},updatedAt:now});n++}});
     const {adds}=schedPlan();
     adds.forEach(put);
     if(!RAW.has("meta_fix_carousel"))put({id:"meta_fix_carousel",type:"meta",data:{replacedBy:"meta_sched_1218"},updatedAt:now});
