@@ -1217,7 +1217,7 @@ function schedPlan(){
   return {dels,adds};
 }
 const wdTxt=x=>x[4]==="daily"?"每天":x[4]==="weekly"?"每週"+x[5].map(i=>WK[i]).join("、"):mds(x[0]);
-const SCHED_V=19;
+const SCHED_V=20;
 let SCHED_KEEP=null;
 const isOldReels=p=>!p.type&&p.repeat&&/拍\s*reels/i.test(p.title||"")&&p.from!=="新固定排程";
 let autoBusy=false,autoDone=false;
@@ -1364,7 +1364,15 @@ async function doImport(btn){
 }
 
 /* ---------- 登入、讀資料 ---------- */
-const setSync=t=>$("#sync").textContent=t;
+const setSync=t=>$("#sync").textContent=t+(typeof SCHED_V!=="undefined"?"・版本 "+SCHED_V:"");
+/* 有新版就自動換成新版（手機常常拿舊的頁面，或一直開著沒重新整理） */
+let verBusy=false;
+async function checkNewVersion(){
+  if(verBusy||typeof fetch!=="function")return;verBusy=true;
+  try{const r=await fetch(location.pathname+"?nc="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const SCHED_V=(\d+)/);
+    if(m&&+m[1]>SCHED_V&&!autoBusy){location.replace(location.pathname+"?v="+m[1]+location.hash);return}}catch(e){}
+  verBusy=false;
+}
 const nowHM=()=>{const d=new Date();return pad(d.getHours())+":"+pad(d.getMinutes())};
 async function firebase(){
   if(F)return F;
@@ -1392,6 +1400,7 @@ async function loadAll(){
 }
 setView(location.hash.slice(1)||"home");
 $("#dock").classList.add("hidden");
+try{document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkNewVersion()});setTimeout(checkNewVersion,3000);setInterval(checkNewVersion,10*60*1000)}catch(e){}
 try{
   await firebase();
   F.auth.onAuthStateChanged(F.au,async user=>{if(!user)return showLogin("");showApp();try{await loadAll()}catch(e){setSync("讀取失敗："+(e.code||e.message))}});
