@@ -1152,11 +1152,13 @@ const SCHED=[
  ["2026-12-19","","今天做｜畫置頂 1 人設影片",S_MEDIA],
  ["2026-12-19","","今天做｜看置頂 1、2 文案",S_MEDIA],
  ["2026-12-19","","今天做｜錄旁白（Kumo＋置頂 1）",S_MEDIA],
- ["2026-12-20","","整理｜改預約系統：溝通＋似顏繪合成一個方案、調整價錢呈現",S_OTHER],
- ["2026-12-20","","整理｜設定同學給的自動回覆",S_OTHER],
- ["2026-12-20","","整理｜剪 12/18 Kumo（週一發，先剪）和 12/19 置頂 1",S_MEDIA],
- ["2026-12-21","","今天做｜畫置頂 2（kiyo 和書醬）＋錄旁白",S_MEDIA],
- ["2026-12-21","","今天做｜錄 slogan 口播",S_MEDIA],
+ ["2026-12-20","21:00","整理｜剪 Kumo（週一發，剪到 22:30）",S_MEDIA],
+ ["2026-12-21","早上","整理｜剪置頂 1（週二發）",S_MEDIA],
+ ["2026-12-21","下午","今天做｜畫置頂 2（kiyo 和書醬）＋錄旁白",S_MEDIA],
+ ["2026-12-21","下午","今天做｜錄 slogan 口播",S_MEDIA],
+ ["2026-12-21","20:00","整理｜改預約系統：溝通＋似顏繪合成一個方案、調整價錢呈現（到 22:00）",S_OTHER],
+ ["2026-12-22","晚上","整理｜設定同學給的自動回覆",S_OTHER],
+ ["2026-12-22","晚上","今天做｜寫下週文案",S_MEDIA],
  ["2026-12-28","","今天做｜錄口播",S_MEDIA,"weekly",[1]],
  ["2026-12-21","","今天做｜看週二畫畫文案",S_MEDIA,"weekly",[1]],
  ["2026-12-22","","今天做｜畫 2 支",S_MEDIA,"weekly",[2,4]],
@@ -1209,7 +1211,7 @@ function schedPlan(){
   return {dels,adds};
 }
 const wdTxt=x=>x[4]==="daily"?"每天":x[4]==="weekly"?"每週"+x[5].map(i=>WK[i]).join("、"):mds(x[0]);
-const SCHED_V=14;
+const SCHED_V=15;
 let SCHED_KEEP=null;
 const isOldReels=p=>!p.type&&p.repeat&&/拍\s*reels/i.test(p.title||"")&&p.from!=="新固定排程";
 let autoBusy=false,autoDone=false;
@@ -1223,16 +1225,18 @@ async function autoSched(){
     const mt=RAW.get("meta_sched_1218"),first=!mt||(mt.data||{}).skipped;
     if(first){const {dels}=schedPlan();dels.forEach(([p,why])=>{if(p.repeat&&why!=="訪綱影片／發一支影片")put({...p,until:"2026-12-17",updatedAt:now});else del(p)});
       put({id:"meta_sched_1218",type:"meta",data:{deleted:dels.length,at:today(),auto:true},updatedAt:now})}
-    SCHED_KEEP=SCHED_KEEP||new Set(SCHED.map(x=>x[2]));
+    SCHED_KEEP=SCHED_KEEP||new Set(SCHED.map(x=>x[2]+"|"+(x[4]?x[4]:x[0])));
     // 舊版排程（v3/v4）跟新排法衝突的：12/19 以後的拿掉，以前的留著
     for(const p of [...RAW.values()]){if(p.type)continue;
-      const old=(p.from==="新固定排程"&&!SCHED_KEEP.has(p.title))||isOldReels(p);if(!old)continue;
+      const old=(p.from==="新固定排程"&&!SCHED_KEEP.has(p.title+"|"+(p.repeat?p.repeat:p.date)))||isOldReels(p);if(!old)continue;
       if(p.repeat){if(p.date<="2026-12-18"){if(!p.until||p.until>"2026-12-18"){put({...p,until:"2026-12-18",updatedAt:now});n++}}else del(p)}
       else if(p.date>="2026-12-19"&&!p.done)del(p)}
     // 固定項目要跳過的日子（例如 12/30 改發推薦影片）
     SCHED.filter(x=>x[6]).forEach(([,,ti,,rp,,sk])=>{for(const p of [...RAW.values()])if(!p.type&&p.from==="新固定排程"&&p.title===ti&&p.repeat===rp&&Object.keys(sk).some(k=>!(p.skip||{})[k])){put({...p,skip:{...(p.skip||{}),...sk},updatedAt:now});n++}});
     // 固定項目改了星期幾或開始日（例如練炁加週日），把已寫進去的那筆跟著改
     SCHED.filter(x=>x[4]==="weekly").forEach(([d,,ti,,rp,wd])=>{for(const p of [...RAW.values()])if(!p.type&&p.from==="新固定排程"&&p.title===ti&&p.repeat===rp&&(p.date!==d||(p.wd||[]).map(Number).join()!==wd.join())){put({...p,date:d,wd:[...wd],updatedAt:now});n++}});
+    // 單次項目改了時間（例如 12/21 改成下午做），把已寫進去的那筆跟著改
+    SCHED.filter(x=>!x[4]).forEach(([d,tm,ti])=>{for(const p of [...RAW.values()])if(!p.type&&p.from==="新固定排程"&&!p.repeat&&p.title===ti&&p.date===d&&(p.time||"")!==tm){put({...p,time:tm,todo:!hm(tm),updatedAt:now});n++}});
     const {adds}=schedPlan();
     adds.forEach(put);
     if(!RAW.has("meta_fix_carousel"))put({id:"meta_fix_carousel",type:"meta",data:{replacedBy:"meta_sched_1218"},updatedAt:now});
