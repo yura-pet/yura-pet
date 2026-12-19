@@ -1148,6 +1148,7 @@ const S_MEDIA="自媒體經營",S_OTHER="其他安排";
 // [date, time, title, category, repeat, wd]
 const SCHED=[
  ["2026-12-18","","發限動 9 篇",S_MEDIA,"daily"],
+ ["2026-12-21","22:30","練炁（到 23:00）",S_OTHER,"weekly",[1,3,5]],
  ["2026-12-19","","今天做｜畫置頂 1 人設影片",S_MEDIA],
  ["2026-12-19","","今天做｜看置頂 1、2 文案",S_MEDIA],
  ["2026-12-19","","今天做｜錄旁白（Kumo＋置頂 1）",S_MEDIA],
@@ -1207,7 +1208,7 @@ function schedPlan(){
   return {dels,adds};
 }
 const wdTxt=x=>x[4]==="daily"?"每天":x[4]==="weekly"?"每週"+x[5].map(i=>WK[i]).join("、"):mds(x[0]);
-const SCHED_V=10;
+const SCHED_V=11;
 let SCHED_KEEP=null;
 const isOldReels=p=>!p.type&&p.repeat&&/拍\s*reels/i.test(p.title||"")&&p.from!=="新固定排程";
 let autoBusy=false,autoDone=false;
