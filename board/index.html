@@ -501,7 +501,9 @@ function taskRow(t,opt={}){
   if(t.done&&t.income)tags.push(`<span class="tag">已收 ${money(t.income)}</span>`);
   return `<div class="task ${t.done?"done":""} ${fk?"hl":""}"><input type="checkbox" class="chk" data-done="${t.id}" ${t.done?"checked":""} ${t.ro?"disabled":""} aria-label="完成 ${esc(ttl(t))}"><div class="tbody" data-edit="${t.id}"><div class="tt">${esc(ttl(t))}</div><div class="meta">${tags.join("")}</div></div></div>`;
 }
-const byTime=(a,b)=>(a.done-b.done)||((a.time||"99")<(b.time||"99")?-1:(a.time||"99")>(b.time||"99")?1:0);
+const TWORD={"早上":"08:00","上午":"09:00","白天":"10:00","中午":"12:00","下午":"14:00","傍晚":"17:30","晚上":"20:00"};
+const tKey=t=>TWORD[t]||(t||"99");
+const byTime=(a,b)=>(a.done-b.done)||(tKey(a.time)<tKey(b.time)?-1:tKey(a.time)>tKey(b.time)?1:0);
 function rHome(){
   const h=new Date().getHours();
   $("#hello").textContent=(h>=5&&h<11?"早安":h>=11&&h<18?"午安":"晚安")+"，Yura";
@@ -1155,11 +1157,11 @@ const SCHED=[
  ["2026-12-20","白天","今天做｜畫置頂 2（kiyo 和書醬）",S_MEDIA],
  ["2026-12-20","白天","今天做｜寫下週文案",S_MEDIA],
  ["2026-12-20","21:00","整理｜剪 Kumo（週一發，剪到 22:30）",S_MEDIA],
- ["2026-12-21","早上","整理｜剪置頂 1（週二發）",S_MEDIA],
+ ["2026-12-21","早上","整理｜改預約系統：溝通＋似顏繪合成一個方案、調整價錢呈現",S_OTHER],
+ ["2026-12-21","早上","整理｜設定同學給的自動回覆",S_OTHER],
+ ["2026-12-21","中午","整理｜剪置頂 1（週二發）",S_MEDIA],
  ["2026-12-21","下午","今天做｜錄置頂 2 旁白",S_MEDIA],
  ["2026-12-21","下午","今天做｜錄 slogan 口播",S_MEDIA],
- ["2026-12-21","20:00","整理｜改預約系統：溝通＋似顏繪合成一個方案、調整價錢呈現（到 22:00）",S_OTHER],
- ["2026-12-22","晚上","整理｜設定同學給的自動回覆",S_OTHER],
  ["2026-12-28","","今天做｜錄口播",S_MEDIA,"weekly",[1]],
  ["2026-12-21","","今天做｜看週二畫畫文案",S_MEDIA,"weekly",[1]],
  ["2026-12-22","","今天做｜畫 2 支",S_MEDIA,"weekly",[2,4]],
@@ -1212,7 +1214,7 @@ function schedPlan(){
   return {dels,adds};
 }
 const wdTxt=x=>x[4]==="daily"?"每天":x[4]==="weekly"?"每週"+x[5].map(i=>WK[i]).join("、"):mds(x[0]);
-const SCHED_V=16;
+const SCHED_V=17;
 let SCHED_KEEP=null;
 const isOldReels=p=>!p.type&&p.repeat&&/拍\s*reels/i.test(p.title||"")&&p.from!=="新固定排程";
 let autoBusy=false,autoDone=false;
