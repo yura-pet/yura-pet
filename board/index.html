@@ -1189,7 +1189,7 @@ const SCHED=[
  ["2026-12-28","","「個案故事」精選上架",S_MEDIA],
  ["2027-01-04","","開陪跑班候補登記",S_MEDIA],
  ["2027-01-11","","回顧哪支私訊最多，看新增追蹤、收藏分享、私訊數",S_MEDIA],
- ["2026-12-26","","去羊羊拿婚紗相簿（自備袋子）",S_OTHER],
+ ["2026-12-26","","去洋洋日拍拿婚紗相簿（自備袋子）",S_OTHER],
  ["2027-01-25","","對發票",S_OTHER],
  ["2027-03-25","","對發票",S_OTHER],
  ["2027-05-25","","對發票",S_OTHER],
@@ -1209,7 +1209,7 @@ function schedPlan(){
   return {dels,adds};
 }
 const wdTxt=x=>x[4]==="daily"?"每天":x[4]==="weekly"?"每週"+x[5].map(i=>WK[i]).join("、"):mds(x[0]);
-const SCHED_V=13;
+const SCHED_V=14;
 let SCHED_KEEP=null;
 const isOldReels=p=>!p.type&&p.repeat&&/拍\s*reels/i.test(p.title||"")&&p.from!=="新固定排程";
 let autoBusy=false,autoDone=false;
