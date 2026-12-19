@@ -1169,7 +1169,8 @@ const SCHED=[
  ["2026-12-22","","今天做｜畫 2 支",S_MEDIA,"weekly",[2,4]],
  ["2026-12-23","","今天做｜看週四畫畫文案",S_MEDIA,"weekly",[3]],
  ["2026-12-23","","今天做｜想下週口播素材",S_MEDIA,"weekly",[3],{"2026-12-23":true,"2027-01-06":true}],
- ["2026-12-23","","整理｜精選動態",S_MEDIA,"weekly",[3,6]],
+ ["2026-12-23","","整理｜精選動態",S_MEDIA,"weekly",[3,6],{"2026-12-23":true}],
+ ["2026-12-23","","整理｜剪置頂 2（週四發）",S_MEDIA],
  ["2026-12-23","","整理｜回土城",S_OTHER],
  ["2027-01-06","","整理｜回土城",S_OTHER],
  ["2026-12-25","早上","整理｜早上貓舍",S_OTHER,"weekly",[5]],
@@ -1216,7 +1217,7 @@ function schedPlan(){
   return {dels,adds};
 }
 const wdTxt=x=>x[4]==="daily"?"每天":x[4]==="weekly"?"每週"+x[5].map(i=>WK[i]).join("、"):mds(x[0]);
-const SCHED_V=18;
+const SCHED_V=19;
 let SCHED_KEEP=null;
 const isOldReels=p=>!p.type&&p.repeat&&/拍\s*reels/i.test(p.title||"")&&p.from!=="新固定排程";
 let autoBusy=false,autoDone=false;
