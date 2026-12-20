@@ -1,5 +1,5 @@
-import { isDemo } from "./db.js?v=20261220e";
-import { CONFIG } from "./config.js?v=20261220e";
+import { isDemo } from "./db.js?v=20261220f";
+import { CONFIG } from "./config.js?v=20261220f";
 
 export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 

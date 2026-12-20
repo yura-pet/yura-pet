@@ -1,6 +1,6 @@
-import { chrome, esc, toast, copyText, lineHref, lineMessageHref } from "./common.js?v=20261220e";
-import { SERVICES, SERVICE_ORDER, money } from "./services.js?v=20261220e";
-import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel } from "./db.js?v=20261220e";
+import { chrome, esc, toast, copyText, lineHref, lineMessageHref } from "./common.js?v=20261220f";
+import { SERVICES, SERVICE_ORDER, money } from "./services.js?v=20261220f";
+import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel } from "./db.js?v=20261220f";
 
 chrome("book", { cta: false });
 
@@ -82,7 +82,7 @@ function stepService() {
     return;
   }
   stage.innerHTML = `
-    <a class="who-strip" href="about.html"><img src="images/yura-avatar.jpg" alt="Yura"><div><b>會畫畫的寵物溝通師 Yura</b><span>專長改善行為問題｜400+ 場溝通、200+ 件行為問題。認識我 →</span></div></a>
+    <a class="who-strip" href="about.html"><img src="images/yura-avatar.jpg" alt="Yura"><div><b>會畫畫的寵物溝通師 Yura</b><span>理解毛孩，放下煩惱｜400+ 場溝通。認識我 →</span></div></a>
     <p>依照毛孩目前的狀況選擇：</p>
     <div class="svc-grid">${SERVICE_ORDER.map(k => {
       const s = SERVICES[k];
