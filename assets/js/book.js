@@ -1,6 +1,6 @@
-import { chrome, esc, toast, copyText, lineHref, lineMessageHref } from "./common.js?v=20261216c";
-import { SERVICES, SERVICE_ORDER, money } from "./services.js?v=20261216c";
-import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel } from "./db.js?v=20261216c";
+import { chrome, esc, toast, copyText, lineHref, lineMessageHref } from "./common.js?v=20261220a";
+import { SERVICES, SERVICE_ORDER, money } from "./services.js?v=20261220a";
+import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel } from "./db.js?v=20261220a";
 
 chrome("book", { cta: false });
 
@@ -512,7 +512,7 @@ function render() {
   loadDraft();
   settings = await getSettings();
   const q = new URLSearchParams(location.search).get("service");
-  if (q && SERVICES[q] && state.service !== q) {
+  if (q && SERVICES[q] && SERVICE_ORDER.includes(q) && state.service !== q) {
     Object.assign(state, { service: q, step: 1, plan: "", method: "", addons: new Set(), agreed: [], picks: [], noFit: false });
   }
   const pl = new URLSearchParams(location.search).get("plan");
