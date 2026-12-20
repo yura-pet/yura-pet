@@ -30,16 +30,15 @@ const ART_FIELDS = [
 
 // 加時（10 或 15 分鐘，只能選一個）
 const EXT_ADDONS = [
-  { key: "ext10", group: "ext", label: "加時 10 分鐘", price: 500, hint: "還想多問毛孩一些問題，溝通延長 10 分鐘。" },
-  { key: "ext15", group: "ext", label: "加時 15 分鐘", price: 700, hint: "還想多問毛孩一些問題，溝通延長 15 分鐘。" }
+  { key: "ext10", group: "ext", label: "加時 10 分鐘", price: 500, hint: "溝通延長 10 分鐘，可以多問一些問題。" },
+  { key: "ext15", group: "ext", label: "加時 15 分鐘", price: 700, hint: "溝通延長 15 分鐘，可以多問一些問題。" }
 ];
 
-// 溝通結束後直接用 LINE 語音聊天（不是溝通，只能選一個，最多 15 分鐘）
+// 溝通結束後直接用 LINE 語音聊天（不是溝通，只能選一個，最多 10 分鐘）
 const CHAT_HINT = "溝通完直接用 LINE 語音跟 Yura 聊（不是溝通，不會再跟毛孩連線）。";
 const CHAT_ADDONS = [
   { key: "chat5", group: "chat", label: "溝通後語音聊天 5 分鐘", price: 200, hint: CHAT_HINT },
-  { key: "chat10", group: "chat", label: "溝通後語音聊天 10 分鐘", price: 350, hint: CHAT_HINT },
-  { key: "chat15", group: "chat", label: "溝通後語音聊天 15 分鐘", price: 500, hint: CHAT_HINT }
+  { key: "chat10", group: "chat", label: "溝通後語音聊天 10 分鐘", price: 350, hint: CHAT_HINT }
 ];
 
 // 離世溝通裡有選超度的方案（只要超度、溝通＋超度、溝通＋超度＋似顏繪）
@@ -55,14 +54,22 @@ const withArt = (key, label, meta, price, includes) => ({ key: key + "-art", lab
 // ---- 加購：由老師、道長進行的項目（客人自己選）----
 const has = k => st => !!(st.addons && st.addons.has(k));
 const NEED_OWNER = st => ["chaodu", "life", "qimen"].some(k => has(k)(st)); // 占卦、超度都需要主人的資料
-const ADD_CHAODU = { key: "chaodu", label: "🕯️ 動物超度", price: 5000,
-  hint: "什麼時候用：毛孩離世，想把牠好好送走。你會拿到：一頁超度報告（含超度之後的轉世方向，要真的送走了才有），加上超度符或點燈（看當次安排）。需要寫一封信給牠（懺悔信、原諒信、感謝信都可以）。貢品另外自費，完成時間要等道長排日子。" };
-const ADD_LIFE = { key: "life", label: "🔮 生死轉世確認", price: 666,
-  hint: "什麼時候用：走失或送養後沒消息，想知道牠還在不在；或新來的這隻，想知道是不是以前那隻回來了。做法可以選：想要道長多講一些、心裡需要安慰選「奇門遁甲」；只想知道是或否選「打聖杯」。你會拿到：一頁確認報告。" };
-const ADD_QIMEN = { key: "qimen", label: "🧭 奇門遁甲占卦（找寵線索）", price: 2000,
-  hint: "什麼時候用：毛孩走失，要把牠找回來。大部分走失直接做這項就好，不用先做生死確認；遇到天災意外、或在車多人多的地方走失，才建議先做生死確認。你會拿到：一份找寵線索（方位、環境、怎麼找），在找到牠以前都能用。" };
-const ADD_FU = { key: "fu", label: "⚡ 陽五雷符", price: 1500,
-  hint: "什麼時候用：鎮宅、護身、求財、求桃花。你會拿到：一張符，寄到你給的地址，時效一年。完成時間看道長排程。" };
+const ADD_CHAODU = { key: "chaodu", label: "🕯️ 動物超度", price: 5000, info: [
+  ["適合", ["毛孩離世，想把牠好好送走"]],
+  ["你會拿到", ["一頁超度報告", "超度之後的轉世方向（要真的送走了才有）", "超度符或點燈（看當次安排）"]],
+  ["要準備", ["給牠的一封信（懺悔信、原諒信、感謝信都可以）", "貢品另外自費：溝通時會先問小動物需不需要元寶、蓮花等，問清楚再跟你說"]],
+  ["完成時間", ["要等道長排日子，無法固定"]]] };
+const ADD_LIFE = { key: "life", label: "🔮 生死轉世確認", price: 666, info: [
+  ["適合", ["走失或送養後沒消息，想知道牠還在不在", "新來的這隻，想知道是不是以前那隻回來了"]],
+  ["做法二選一", ["奇門遁甲：想要道長多講一些、心裡需要安慰", "打聖杯：只想知道是或否"]],
+  ["你會拿到", ["一頁確認報告"]]] };
+const ADD_QIMEN = { key: "qimen", label: "🧭 奇門遁甲占卦（找寵線索）", price: 2000, info: [
+  ["適合", ["毛孩走失，要把牠找回來", "大部分走失直接做這項就好，不用先做生死確認", "遇到天災意外、或在車多人多的地方走失，建議再加購「生死轉世確認」"]],
+  ["你會拿到", ["一份找寵線索：方位、環境、怎麼找", "線索在找到牠以前都能用"]]] };
+const ADD_FU = { key: "fu", label: "⚡ 陽五雷符", price: 1500, info: [
+  ["適合", ["鎮宅", "護身", "求財", "求桃花"]],
+  ["你會拿到", ["一張符，寄到你給的地址", "時效一年"]],
+  ["完成時間", ["看道長排程，無法固定"]]] };
 const TEACHER_NOTE = "🪞 超度、生死轉世確認、奇門遁甲、陽五雷符由老師與道長進行，完成時間要等道長排日子，無法固定；全額付款後才會開始。";
 // 主人資料（加購超度、生死轉世確認、奇門遁甲時才需要）
 const OWNER_FIELDS = [
@@ -103,10 +110,10 @@ export const SERVICES = {
     methods: ["視訊", "照片＋語音", "照片＋文字"],
     methodHint: "視訊與語音都會提供錄音紀錄；文字適合想慢慢閱讀、反覆查看的人。",
     addons: [
+      ADD_LIFE, ADD_FU,
+      { key: "urgent", label: "⏰ 緊急溝通", price: 1000, hint: "需要盡快安排時使用。" },
       ...EXT_ADDONS,
-      { key: "urgent", label: "緊急溝通", price: 1000, hint: "需要盡快安排時使用。" },
-      ...CHAT_ADDONS,
-      ADD_LIFE, ADD_FU
+      ...CHAT_ADDONS
     ],
     mustKnow: [
       "溝通是「理解與協調」，不是控制或命令；毛孩不一定會立刻變乖，後續仍需要主人一起配合調整。",
@@ -141,9 +148,9 @@ export const SERVICES = {
     methods: ["照片＋視訊", "照片＋語音", "照片＋文字"],
     methodHint: "視訊與語音都會同步錄音並提供錄音紀錄。",
     addons: [
+      ADD_CHAODU, ADD_LIFE, ADD_FU,
       ...EXT_ADDONS,
-      ...CHAT_ADDONS,
-      ADD_CHAODU, ADD_LIFE, ADD_FU
+      ...CHAT_ADDONS
     ],
     mustKnow: [
       "離世後記憶會逐漸模糊，這是正常的。請不要用生前細節反覆驗證我有沒有連上——如果一定需要這樣驗證，建議先不要預約。",
@@ -198,7 +205,7 @@ export const SERVICES = {
     plans: [
       withArt("comm", "找寵溝通", "不論生死", 2680, ["溝通 1 次：位置、周圍環境、身心狀態"])
     ],
-    addons: [...CHAT_ADDONS, ADD_QIMEN, ADD_LIFE, ADD_FU],
+    addons: [ADD_QIMEN, ADD_LIFE, ADD_FU, ...CHAT_ADDONS],
     mustKnow: [
       "預約前，請一定要先看完下方的「找寵服務事前說明書」，看完才知道要不要加購奇門遁甲或生死轉世確認。",
       "找寵服務提供的是搜尋輔助資訊與方向，不保證一定尋回。",
@@ -259,19 +266,18 @@ export const SERVICES = {
     kicker: "05｜溝通完還想聊聊",
     name: "語音聊天服務",
     icon: "💬",
-    short: "想跟 Yura 聊聊毛孩、聊聊心情？用 LINE 語音聊天（不是寵物溝通）。",
+    short: "想跟 Yura 聊聊毛孩、聊聊心情？用 LINE 語音聊天 5 或 10 分鐘（不是寵物溝通）。",
     detailUrl: "",
     slot: "required",
     plans: [
       { key: "c5", label: "語音聊天 5 分鐘", meta: "LINE 語音", price: 200, includes: ["LINE 語音 5 分鐘"] },
-      { key: "c10", label: "語音聊天 10 分鐘", meta: "LINE 語音", price: 350, includes: ["LINE 語音 10 分鐘"] },
-      { key: "c15", label: "語音聊天 15 分鐘", meta: "LINE 語音", price: 500, includes: ["LINE 語音 15 分鐘"] }
+      { key: "c10", label: "語音聊天 10 分鐘", meta: "LINE 語音", price: 350, includes: ["LINE 語音 10 分鐘"] }
     ],
     methods: ["LINE 語音"],
     addons: [],
     mustKnow: [
       "聊天服務是跟 Yura 聊天，不是寵物溝通，聊天時不會再跟毛孩連線。想問毛孩新的問題，請另外預約溝通。",
-      "只用 LINE 語音，最多 15 分鐘，不能加時；時間到就結束，沒用完不退、不保留到下次。",
+      "只用 LINE 語音，最多 10 分鐘，不能加時；時間到就結束，沒用完不退、不保留到下次。",
       "需完成「全額付款」才算預約成功；當天取消或未出席，不提供退款與兌換。"
     ],
     fields: [

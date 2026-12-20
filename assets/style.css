@@ -294,3 +294,9 @@ a.plan-row:hover{background:rgba(255,240,231,.7)}
 .pay-form{display:grid;gap:4px;padding-top:6px;border-top:1px dashed var(--line)}
 .pay-form .field{margin-top:6px}
 #payOk .btn{margin:0 4px}
+
+/* 加購的說明：列表 */
+.c-info{display:block;margin-top:6px;font-size:14px;line-height:1.55;color:var(--muted,#7d8ea0)}
+.c-info .ci-t{display:block;font-weight:700;color:var(--ink,#314863);margin-top:6px}
+.c-info ul{margin:2px 0 0;padding-left:1.2em}
+.c-info li{margin:1px 0}

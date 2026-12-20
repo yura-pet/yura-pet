@@ -1,6 +1,6 @@
-import { chrome, esc, toast, copyText, lineHref, lineMessageHref } from "./common.js?v=20261220b";
-import { SERVICES, SERVICE_ORDER, money } from "./services.js?v=20261220b";
-import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel } from "./db.js?v=20261220b";
+import { chrome, esc, toast, copyText, lineHref, lineMessageHref } from "./common.js?v=20261220c";
+import { SERVICES, SERVICE_ORDER, money } from "./services.js?v=20261220c";
+import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel } from "./db.js?v=20261220c";
 
 chrome("book", { cta: false });
 
@@ -195,7 +195,7 @@ function stepDetails() {
       ${s.methodHint ? `<div class="hint">${esc(s.methodHint)}</div>` : ""}</div>` : ""}
     ${visAddons().length ? `<div class="field"><div class="lbl">加購（可不選）</div>
       <div class="choices">${visAddons().map(a => `<label class="choice"><input type="checkbox" name="addon" value="${a.key}" ${state.addons.has(a.key) ? "checked" : ""}>
-      <span class="c-main"><span class="c-t">${esc(a.label)}</span>${a.hint ? `<br><span class="c-m">${esc(a.hint)}</span>` : ""}</span><span class="c-p">+${money(a.price)}</span></label>`).join("")}</div></div>` : ""}
+      <span class="c-main"><span class="c-t">${esc(a.label)}</span>${a.hint ? `<br><span class="c-m">${esc(a.hint)}</span>` : ""}${a.info ? `<span class="c-info">${a.info.map(([t, items]) => `<span class="ci-t">${esc(t)}</span><ul>${items.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`).join("")}</span>` : ""}</span><span class="c-p">+${money(a.price)}</span></label>`).join("")}</div></div>` : ""}
     <h3 style="margin-top:24px">毛孩資料</h3>
     <div class="form-grid" id="fields"></div>
     <h3 style="margin-top:24px">聯絡方式</h3>
