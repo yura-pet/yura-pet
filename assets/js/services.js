@@ -43,11 +43,48 @@ const CHAT_ADDONS = [
 ];
 
 // 離世溝通裡有選超度的方案（只要超度、溝通＋超度、溝通＋超度＋似顏繪）
-const HAS_SALV = st => ["salvation", "salvation-art", "chaodu"].includes(st.plan);
-const HAS_COMM = st => st.plan !== "chaodu"; // 「只要超度」沒有溝通
+const HAS_SALV = st => !!(st.addons && st.addons.has("chaodu")); // 有加購超度
 
 // 超度做完會拿到的東西
 const SALV_GETS = ["道長的返圖", "針對懺悔書，道長給的一段簡短溝通內容與狀況回報", "超度之後的轉世方向（要真的送走了才有）", "道長為毛孩進行點燈儀式"];
+
+// ---- 溝通一定含似顏繪（不單賣溝通、也不單賣似顏繪）----
+const ART_INC = "手繪似顏繪（含畫框・含運費）";
+const withArt = (key, label, meta, price, includes) => ({ key: key + "-art", label, meta: meta + "・含手繪似顏繪", price, includes: [...includes, ART_INC] });
+
+// ---- 加購：由老師、道長進行的項目（客人自己選）----
+const has = k => st => !!(st.addons && st.addons.has(k));
+const NEED_OWNER = st => ["chaodu", "life", "qimen"].some(k => has(k)(st)); // 占卦、超度都需要主人的資料
+const ADD_CHAODU = { key: "chaodu", label: "🕯️ 動物超度", price: 5000,
+  hint: "什麼時候用：毛孩離世，想把牠好好送走。你會拿到：一頁超度報告（含超度之後的轉世方向，要真的送走了才有），加上超度符或點燈（看當次安排）。需要寫一封信給牠（懺悔信、原諒信、感謝信都可以）。貢品另外自費，完成時間要等道長排日子。" };
+const ADD_LIFE = { key: "life", label: "🔮 生死轉世確認", price: 666,
+  hint: "什麼時候用：走失或送養後沒消息，想知道牠還在不在；或新來的這隻，想知道是不是以前那隻回來了。做法可以選：想要道長多講一些、心裡需要安慰選「奇門遁甲」；只想知道是或否選「打聖杯」。你會拿到：一頁確認報告。" };
+const ADD_QIMEN = { key: "qimen", label: "🧭 奇門遁甲占卦（找寵線索）", price: 2000,
+  hint: "什麼時候用：毛孩走失，要把牠找回來。大部分走失直接做這項就好，不用先做生死確認；遇到天災意外、或在車多人多的地方走失，才建議先做生死確認。你會拿到：一份找寵線索（方位、環境、怎麼找），在找到牠以前都能用。" };
+const ADD_FU = { key: "fu", label: "⚡ 陽五雷符", price: 1500,
+  hint: "什麼時候用：鎮宅、護身、求財、求桃花。你會拿到：一張符，寄到你給的地址，時效一年。完成時間看道長排程。" };
+const TEACHER_NOTE = "🪞 超度、生死轉世確認、奇門遁甲、陽五雷符由老師與道長進行，完成時間要等道長排日子，無法固定；全額付款後才會開始。";
+// 主人資料（加購超度、生死轉世確認、奇門遁甲時才需要）
+const OWNER_FIELDS = [
+  { key: "ownerNote", type: "note", showIf: NEED_OWNER,
+    text: "🔮 為什麼需要主人的資料？占卦、超度都要先知道你是誰：在卦象裡，毛孩就像是你的家人，所以要用主人的姓名、出生年月日與時間來起卦。資料只會用在這次。" },
+  { key: "ownerName", label: "主人姓名", type: "text", required: true, showIf: NEED_OWNER },
+  { key: "ownerBirth", label: "主人出生年月日、時間", type: "text", required: true, placeholder: "例：1990/05/20 早上 8 點（時間不知道可填不確定）", showIf: NEED_OWNER },
+  { key: "ownerGender", label: "主人性別", type: "select", required: true, options: ["女", "男"], showIf: NEED_OWNER },
+  { key: "ownerCity", label: "主人目前在哪個城市", type: "text", required: true, placeholder: "例：台中市", showIf: NEED_OWNER }
+];
+const LIFE_FIELDS = [
+  { key: "lifeWhat", label: "生死轉世確認：想確認什麼", type: "select", required: true, showIf: has("life"),
+    options: ["生死：牠還在不在", "轉世：新來的這隻是不是以前那隻回來了"] },
+  { key: "lifeHow", label: "生死轉世確認：選哪種做法", type: "select", required: true, showIf: has("life"),
+    options: ["奇門遁甲（想要道長多講一些、心裡需要安慰）", "打聖杯（只想知道是或否）"] }
+];
+const FU_FIELDS = [
+  { key: "fuUse", label: "陽五雷符：想求什麼", type: "select", required: true, showIf: has("fu"), options: ["鎮宅", "護身", "求財", "求桃花"] },
+  { key: "fuName", label: "陽五雷符：收件人姓名", type: "text", required: true, showIf: has("fu") },
+  { key: "fuPhone", label: "陽五雷符：收件人手機", type: "tel", required: true, showIf: has("fu") },
+  { key: "fuAddress", label: "陽五雷符：寄送地址", type: "text", required: true, showIf: has("fu") }
+];
 
 export const SERVICES = {
   general: {
@@ -58,17 +95,18 @@ export const SERVICES = {
     short: "想了解毛孩的情緒、需求、想法，或某些行為背後的原因。",
     detailUrl: "guide-general.html",
     slot: "required",
-    plans: withBundles([
-      { key: "single", label: "單寵溝通（1 隻）", meta: "20 分鐘", price: 1680, includes: ["溝通 20 分鐘", "提供錄音或文字紀錄"] },
-      { key: "double", label: "多寵溝通（2 隻）", meta: "30 分鐘", price: 2380, includes: ["2 隻・共 30 分鐘", "提供錄音或文字紀錄"] },
-      { key: "triple", label: "三寵溝通（3 隻）", meta: "40 分鐘", price: 3080, includes: ["3 隻・共 40 分鐘", "提供錄音或文字紀錄"] }
-    ]),
+    plans: [
+      withArt("single", "單寵溝通（1 隻）", "20 分鐘", 2680, ["溝通 20 分鐘", "提供錄音或文字紀錄"]),
+      withArt("double", "多寵溝通（2 隻）", "共 30 分鐘", 3380, ["2 隻・共 30 分鐘", "提供錄音或文字紀錄"]),
+      withArt("triple", "三寵溝通（3 隻）", "共 40 分鐘", 4080, ["3 隻・共 40 分鐘", "提供錄音或文字紀錄"])
+    ],
     methods: ["視訊", "照片＋語音", "照片＋文字"],
     methodHint: "視訊與語音都會提供錄音紀錄；文字適合想慢慢閱讀、反覆查看的人。",
     addons: [
       ...EXT_ADDONS,
       { key: "urgent", label: "緊急溝通", price: 1000, hint: "需要盡快安排時使用。" },
-      ...CHAT_ADDONS
+      ...CHAT_ADDONS,
+      ADD_LIFE, ADD_FU
     ],
     mustKnow: [
       "溝通是「理解與協調」，不是控制或命令；毛孩不一定會立刻變乖，後續仍需要主人一起配合調整。",
@@ -82,9 +120,11 @@ export const SERVICES = {
       { key: "questions", label: "想詢問的內容", type: "textarea", required: true,
         placeholder: "建議 5～8 題，把最重要的放在前面", hint: "最重要的問題放前面，讓時間留給真正在意的事。" },
       { key: "message", label: "想對牠說的話", type: "textarea", placeholder: "可以留空" },
-      ...ART_FIELDS
+      ...ART_FIELDS,
+      ...OWNER_FIELDS, ...LIFE_FIELDS, ...FU_FIELDS
     ],
-    prepare: ["毛孩正面清晰照片（送出後回 LINE 傳給我）"]
+    prepare: ["毛孩正面清晰照片（送出後回 LINE 傳給我）"],
+    prepareIf: [[NEED_OWNER, ["毛孩正面清晰照片", "主人的自拍照（生死轉世確認需要）", "以上照片請在送出後傳到 LINE 給我"]]]
   },
 
   deceased: {
@@ -95,21 +135,15 @@ export const SERVICES = {
     short: "想把還放在心裡的話說完，理解、傳達，好好告別。",
     detailUrl: "guide-deceased.html",
     slot: "required",
-    plans: withBundles([
-      { key: "basic", label: "離世溝通", meta: "30 分鐘", price: 2200,
-        includes: ["離世溝通 30 分鐘", "提供錄音或文字紀錄"] },
-      { key: "salvation", label: "離世溝通＋超度", meta: "離世溝通＋超度科儀", price: 7200,
-        includes: ["離世溝通 30 分鐘", ...SALV_GETS] },
-      { key: "chaodu", label: "只要超度", meta: "超度科儀・不含溝通・不用選時段", price: 5000, noSlot: true, noMethod: true,
-        includes: SALV_GETS }
-    ], ["chaodu"]),
+    plans: [
+      withArt("basic", "離世溝通", "30 分鐘", 3200, ["離世溝通 30 分鐘", "提供錄音或文字紀錄"])
+    ],
     methods: ["照片＋視訊", "照片＋語音", "照片＋文字"],
     methodHint: "視訊與語音都會同步錄音並提供錄音紀錄。",
     addons: [
-      ...EXT_ADDONS.map(a => ({ ...a, showIf: HAS_COMM })),
-      { key: "rebirth", label: "炁絡筆裁示／動物兵馬打聖杯確認轉世", price: 666,
-        hint: "想確認目前的毛孩是不是前一隻回來了。需配合道長時間。" },
-      ...CHAT_ADDONS.map(a => ({ ...a, showIf: HAS_COMM }))
+      ...EXT_ADDONS,
+      ...CHAT_ADDONS,
+      ADD_CHAODU, ADD_LIFE, ADD_FU
     ],
     mustKnow: [
       "離世後記憶會逐漸模糊，這是正常的。請不要用生前細節反覆驗證我有沒有連上——如果一定需要這樣驗證，建議先不要預約。",
@@ -124,34 +158,32 @@ export const SERVICES = {
       { key: "petInfo", label: "品種與年齡", type: "text", placeholder: "例：柴犬・離世時 12 歲", required: HAS_SALV },
       { key: "passedTime", label: "離世的日期時間", type: "text", required: true, placeholder: "例：2026 年 9 月初",
         hint: "選超度的話，請盡量寫到日期與時間，例如 2026/09/03 晚上 10 點。" },
-      { key: "ceremony", label: "火化與法事是否已完成", type: "select", required: true, showIf: HAS_COMM,
+      { key: "ceremony", label: "火化與法事是否已完成", type: "select", required: true,
         options: ["已完成", "尚未完成", "不確定"],
         hint: "如果最想了解的是轉世相關問題，建議在火化與法事完成之後再溝通，資訊會更完整穩定。" },
-      { key: "questions", label: "想詢問的內容", type: "textarea", required: true, showIf: HAS_COMM, placeholder: "最重要的問題請放在前面" },
+      { key: "questions", label: "想詢問的內容", type: "textarea", required: true, placeholder: "最重要的問題請放在前面" },
       { key: "salvationNote", type: "note", showIf: HAS_SALV,
-        text: "🕯️【動物超度・請提供以下資料】老師會依照這些資料進行事前確認與儀式準備，資料只會用在這次的超度。" },
+        text: "🕯️【動物超度・請提供以下資料】老師會依照這些資料進行事前確認與儀式準備，資料只會用在這次的超度。溝通時我會問小動物需不需要元寶、蓮花或其他東西，問清楚再跟你說，貢品另外自費。" },
       { key: "salvAgree", type: "agree", label: "超度須知（選了超度要每一條都勾選）", showIf: HAS_SALV, items: [
         "超度不是強制，沒有做也不代表對不起牠；這是儀式，不是寵物溝通。",
         "老師會先確認毛孩狀態，還沒準備好會先等待，完成時間無法固定。",
         "轉世推算只是推估，不能指定物種、不保證回到身邊；不能約定投胎轉世或託夢（因為這不是我能決定的，也不是牠能決定的，這牽扯到因果關係）。",
-        "全額付款後才開始；儀式開始後不能反悔、不退款；需要額外紙錢或供品會先告知，依實際成本計費。"
+        "全額付款後才開始；儀式開始後不能反悔、不退款；需要的貢品（元寶、蓮花等）會先問清楚再跟你說，另外自費。"
       ] },
       { key: "howPassed", label: "怎麼走的", type: "textarea", required: true, showIf: HAS_SALV, placeholder: "例：腎衰竭，在家裡睡夢中離開" },
-      { key: "message", label: "想對牠說的話（懺悔書）", type: "textarea",
-        placeholder: "想念、感謝、道歉、遺憾…都可以寫下來",
-        hint: "不用很長，真實就好。懺悔書手寫的話，也可以拍照用 LINE 傳給我。" },
-      { key: "ownerName", label: "主人姓名", type: "text", required: true, showIf: HAS_SALV },
-      { key: "ownerBirth", label: "主人出生年月日、時間", type: "text", required: true, placeholder: "例：1990/05/20 早上 8 點（時間不知道可填不確定）", showIf: HAS_SALV },
-      { key: "ownerGender", label: "主人性別", type: "select", required: true, options: ["女", "男"], showIf: HAS_SALV },
-      { key: "ownerCity", label: "主人目前在哪個城市", type: "text", required: true, placeholder: "例：台中市", showIf: HAS_SALV },
+      { key: "message", label: "想對牠說的話（給牠的一封信）", type: "textarea", required: HAS_SALV,
+        placeholder: "懺悔信、原諒信、感謝信都可以：想念、感謝、道歉、遺憾…都可以寫下來",
+        hint: "不用很長，真實就好。選超度一定要寫；手寫的話，也可以拍照用 LINE 傳給我。" },
+      ...OWNER_FIELDS,
       { key: "ownerIdNo", label: "主人身分證字號", type: "text", required: true, showIf: HAS_SALV, hint: "只有 Yura 看得到，只用在這次超度。" },
       { key: "ownerPhone", label: "主人聯絡電話", type: "tel", required: true, showIf: HAS_SALV },
+      ...LIFE_FIELDS, ...FU_FIELDS,
       { key: "salvationAfter", type: "note", showIf: HAS_SALV,
-        text: "📷 另外請附照片：動物的正面清晰照、主人的自拍照（懺悔書手寫的話也可以拍照），送出後用 LINE 傳給我。另外我這邊會再跟你確認：牠有沒有什麼執念、你想不想一併燒什麼東西。" },
+        text: "📷 另外請附照片：動物的正面清晰照、主人的自拍照（信手寫的話也可以拍照），送出後用 LINE 傳給我。另外我這邊會再跟你確認：牠有沒有什麼執念、需不需要什麼貢品、你想不想一併燒什麼東西。" },
       ...ART_FIELDS
     ],
     prepare: ["動物的正面清晰照（送出後回 LINE 傳給我）", "一封想對牠說的懺悔信（建議）"],
-    prepareIf: [[HAS_SALV, ["動物的正面清晰照、主人的自拍照（送出後回 LINE 傳給我）", "懺悔書（手寫的話可以拍照）"]]]
+    prepareIf: [[HAS_SALV, ["動物的正面清晰照、主人的自拍照（送出後回 LINE 傳給我）", "給牠的一封信（手寫的話可以拍照）"]], [NEED_OWNER, ["毛孩照片、主人的自拍照（送出後回 LINE 傳給我）"]]]
   },
 
   search: {
@@ -162,22 +194,17 @@ export const SERVICES = {
     short: "毛孩走失、失聯，或想確認牠現在的狀態與方向。",
     detailUrl: "guide-search.html",
     slot: "optional",
-    planNote: "💡 找寵前，建議先確認毛孩的生死。知道生死之後，接下來會想做的事常常不一樣：有人會選擇放下，也有人反而更想把牠找回來。所以第一次來，多數人會先從生死測算開始。",
-    plans: withBundles([
-      { key: "qimen", label: "奇門遁甲找寵方案（主推）", meta: "三項一起進行", price: 5000,
-        includes: ["生死測算", "奇門遁甲找寵報告", "單次溝通 1 次"] },
-      { key: "comm", label: "單次溝通", meta: "不論生死", price: 1680,
-        includes: ["溝通 1 次：位置、周圍環境、身心狀態"] },
-      { key: "life", label: "生死測算", meta: "打聖杯確認生死", price: 666,
-        includes: ["打聖杯確認生死"] }
-    ], ["life"]),
-    addons: CHAT_ADDONS.map(a => ({ ...a, showIf: st => /^(qimen|comm)/.test(st.plan || "") })),
+    planNote: "💡 大部分走失，直接加購「奇門遁甲占卦」就好，不用先做生死確認；遇到天災意外、或在車多人多的地方走失，才建議加購「生死轉世確認」先確認生死。",
+    plans: [
+      withArt("comm", "找寵溝通", "不論生死", 2680, ["溝通 1 次：位置、周圍環境、身心狀態"])
+    ],
+    addons: [...CHAT_ADDONS, ADD_QIMEN, ADD_LIFE, ADD_FU],
     mustKnow: [
-      "預約前，請一定要先看完下方的「找寵服務事前說明書」。每個方案內容不同，看完才知道自己適合選哪一個。",
+      "預約前，請一定要先看完下方的「找寵服務事前說明書」，看完才知道要不要加購奇門遁甲或生死轉世確認。",
       "找寵服務提供的是搜尋輔助資訊與方向，不保證一定尋回。",
       "毛孩會持續移動，溝通與卦象看到的是當下資訊，不是 GPS 精準定位。",
       "請一定要同步實際搜尋：外出尋找、張貼協尋、詢問附近住戶店家、調閱監視器。",
-      "生死測算、奇門遁甲都需配合道長時間，完成時間無法固定。",
+      "奇門遁甲、生死轉世確認、陽五雷符都要配合道長時間，完成時間無法固定。",
       "全額付款後才會開始；服務開始後因已投入作業，不接受中途取消、不退款。"
     ],
     fields: [
@@ -191,16 +218,11 @@ export const SERVICES = {
       { key: "lastSeen", label: "最後一次確定看到牠", type: "textarea", required: true, placeholder: "時間、地點、當時的樣子" },
       { key: "searched", label: "已經做過哪些搜尋（可複選）", type: "multi",
         options: ["附近找過", "張貼協尋海報", "社群發文（IG、FB、Threads）", "協尋社團／網站", "詢問附近住戶、店家", "調閱監視器", "通報收容所／動保處", "還沒開始找"] },
-      { key: "ownerNote", type: "note", showIf: s => ["qimen", "life", "qimen-art"].includes(s.plan),
-        text: "🔮 為什麼需要主人的資料？奇門遁甲與生死卦都需要「占卦」。占卦要先知道你是誰：在卦象裡，毛孩就像是你的財產，所以要用主人的姓名、出生年月日與時間，才能起卦、做奇門遁甲。資料只會用在這次的測算。" },
-      { key: "ownerName", label: "主人姓名", type: "text", required: true, showIf: s => ["qimen", "life", "qimen-art"].includes(s.plan) },
-      { key: "ownerBirth", label: "主人出生年月日、時間", type: "text", required: true, placeholder: "例：1990/05/20 早上 8 點（時間不知道可填不確定）",
-        showIf: s => ["qimen", "life", "qimen-art"].includes(s.plan) },
-      { key: "ownerGender", label: "主人性別", type: "select", options: ["女", "男"], required: true, showIf: s => ["qimen", "life", "qimen-art"].includes(s.plan) },
-      { key: "ownerCity", label: "主人目前居住的城市", type: "text", required: true, placeholder: "例：台中市", showIf: s => ["qimen", "life", "qimen-art"].includes(s.plan) },
-      ...ART_FIELDS
+      ...ART_FIELDS,
+      ...OWNER_FIELDS, ...LIFE_FIELDS, ...FU_FIELDS
     ],
-    prepare: ["毛孩近期照片兩張（正面一張、全身一張）", "主人的自拍照（奇門遁甲、生死測算需要）", "以上照片請在送出後傳到 LINE 給我"]
+    prepare: ["毛孩近期照片兩張（正面一張、全身一張）", "以上照片請在送出後傳到 LINE 給我"],
+    prepareIf: [[NEED_OWNER, ["毛孩近期照片兩張（正面一張、全身一張）", "主人的自拍照（奇門遁甲、生死轉世確認需要）", "以上照片請在送出後傳到 LINE 給我"]]]
   },
 
   illustration: {
