@@ -289,7 +289,7 @@ export const SERVICES = {
 
 };
 
-export const SERVICE_ORDER = ["general", "deceased", "search", "chat"]; // 似顏繪不單獨賣，只在溝通方案裡加購（套組）
+export const SERVICE_ORDER = ["general", "deceased", "search"]; // 語音聊天只在溝通後加購，不單獨放 // 似顏繪不單獨賣，只在溝通方案裡加購（套組）
 
 export const STATUS = {
   new:       { label: "待確認",        tone: "new",   desc: "已收到你的預約，Yura 會盡快回覆可安排的時間。" },
