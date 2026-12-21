@@ -14,7 +14,7 @@
  *   2. 執行一次 notifySetup 函式，允許權限 → 你的 LINE 會收到「設定完成」
  *
  * 用 LINE 通知客人（預約資訊卡片＋溝通前一天提醒），不寄 Email：
- *   1. 先執行 cardPreview → 範例卡片、前一天提醒、溝通完隔天的回饋表訊息，會傳到你自己的 LINE（要有 ADMIN_USER_ID）
+ *   1. 先執行 cardPreview → 範例卡片、前一天提醒、溝通完 5 天的回饋表訊息，會傳到你自己的 LINE（要有 ADMIN_USER_ID）
  *   2. 內容 OK，再執行 lineCardOn 開始對客人用；想停就執行 lineCardOff
  *   ※ 改了 doPost 相關的程式，要「部署 → 管理部署作業 → 編輯 → 版本選新版本 → 部署」才會生效
  *
@@ -521,23 +521,23 @@ function lineRemind_() {
   });
 }
 
-// 溝通完的隔天：預約改成「已完成」（音檔給了）的客人，中午 12 點後傳回饋表連結（只傳一次）
+// 溝通完 5 天後：預約改成「已完成」（音檔給了）的客人，中午 12 點後傳回饋表連結（只傳一次）
 var SITE_URL = 'https://yura-pet.github.io/yura-pet/';
 function fbLink_(b) {
   var k = /離世/.test(b.service || '') ? 'd' : /找寵/.test(b.service || '') ? 's' : 'g';
   return SITE_URL + 'feedback.html?b=' + encodeURIComponent(b._id || '') + '&p=' + encodeURIComponent(String(b.pet || '').split(/[、,，]/)[0]) + '&k=' + k;
 }
 function fbText_(b) {
-  return '你好，我是 Yura 🐾\n' + (b.pet || '毛孩') + '的溝通錄音收到了嗎？\n\n'
+  return '你好，我是 Yura 🐾\n' + '和' + (b.pet || '毛孩') + '溝通完幾天了，牠最近還好嗎？\n\n'
     + '想請你花一分鐘，告訴我這次溝通的感覺，可以幫我做得更好：\n' + fbLink_(b) + '\n\n謝謝你 🤍';
 }
 function lineFeedback_() {
   var now = twNow_(); if (now.hm < '12:00') return;
-  var since = Utilities.formatDate(new Date(now.ms - 14 * 86400000), 'Asia/Taipei', 'yyyy-MM-dd');
-  var yest = Utilities.formatDate(new Date(now.ms - 86400000), 'Asia/Taipei', 'yyyy-MM-dd');
+  var since = Utilities.formatDate(new Date(now.ms - 20 * 86400000), 'Asia/Taipei', 'yyyy-MM-dd');
+  var day5 = Utilities.formatDate(new Date(now.ms - 5 * 86400000), 'Asia/Taipei', 'yyyy-MM-dd');
   fsRun_({ from: [{ collectionId: 'bookings' }], where: { fieldFilter: { field: { fieldPath: 'status' }, op: 'EQUAL', value: { stringValue: 'done' } } } })
     .forEach(function (b) {
-      if (b.deletedAt || b.fbSentAt || !b.lineUserId || !b.date || b.date < since || b.date > yest) return;
+      if (b.deletedAt || b.fbSentAt || !b.lineUserId || !b.date || b.date < since || b.date > day5) return;
       lineApi_('push', { to: b.lineUserId, messages: [{ type: 'text', text: fbText_(b) }] });
       fsUpdate('bookings/' + b._id, { fbSentAt: Date.now() });
     });
@@ -550,7 +550,7 @@ function cardPreview() {
   var demo = { pet: '豆豆', service: '一般寵物溝通｜單寵溝通（1 隻）', method: '照片＋語音', date: tmr, time: '19:00', note: '預估金額：NT$2,680' };
   demo._id = 'demo';
   lineApi_('push', { to: prop('ADMIN_USER_ID'), messages: [cardOf_(demo), { type: 'text', text: '【範例：前一天提醒】' + remindText_(demo) },
-    { type: 'text', text: '【範例：溝通完隔天的回饋表】' + fbText_(demo) }] });
+    { type: 'text', text: '【範例：溝通完 5 天的回饋表】' + fbText_(demo) }] });
   Logger.log('✅ 範例卡片、前一天提醒、回饋表訊息傳到你的 LINE 了，去看看');
 }
 function lineCardOn() { PropertiesService.getScriptProperties().setProperty('LINE_CARD', 'yes'); Logger.log('✅ 開始用 LINE 卡片和提醒通知客人了'); }
