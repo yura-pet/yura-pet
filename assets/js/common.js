@@ -1,5 +1,5 @@
-import { isDemo, rememberFrom, listReviews } from "./db.js?v=20261221c";
-import { CONFIG } from "./config.js?v=20261221c";
+import { isDemo, rememberFrom, listReviews } from "./db.js?v=20261221d";
+import { CONFIG } from "./config.js?v=20261221d";
 
 export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -65,19 +65,32 @@ export function lineMessageHref(s, text) {
   return `https://line.me/R/oaMessage/${encodeURIComponent(id)}/?${encodeURIComponent(text)}`;
 }
 
-// 客人回饋（精簡版）：後台按「放上網站」的回饋，最多顯示 max 則；沒有就整塊不顯示
-export async function showReviews(el, { max = 3, one = false } = {}) {
+// 客人回饋：網站設定檔裡的（config.js reviews）＋後台按「放上網站」的
+// mode "carousel"：一次一則、自動輪播（首頁）；mode "row"：全部排成一列，左右滑（預約頁）
+export async function showReviews(el, { mode = "carousel", title = "客人怎麼說" } = {}) {
   if (!el) return;
-  const list = (await (showReviews.cache ||= listReviews())).slice(0, one ? 12 : max);
+  const fromDb = await (showReviews.cache ||= listReviews());
+  const seen = new Set(), list = [];
+  [...(CONFIG.defaults.reviews || []), ...fromDb].forEach(r => { const k = String(r.text || "").trim(); if (k && !seen.has(k)) { seen.add(k); list.push(r); } });
   if (!list.length) { el.classList.add("hidden"); return; }
-  const cut = t => { t = String(t).replace(/\s+/g, " ").trim(); return t.length > 70 ? t.slice(0, 68) + "…" : t; };
-  const by = r => [r.pet, r.kind].filter(Boolean).join("・");
-  if (one) {
-    const r = list[Math.floor(Math.random() * list.length)];
-    el.innerHTML = `<div class="rv-one">「${esc(cut(r.text))}」<span>— ${esc(by(r))}的家長</span></div>`;
+  const cap = r => `${esc(r.pet || "")}的家長${r.kind ? "・" + esc(r.kind) : ""}`;
+  const cards = list.map(r => `<figure class="rv"><blockquote>「${esc(String(r.text).trim())}」</blockquote><figcaption>— ${cap(r)}</figcaption></figure>`).join("");
+  if (mode === "row") {
+    el.innerHTML = `<div class="rv-label">💬 ${esc(title)}</div><div class="rv-row">${cards}</div>`;
   } else {
-    el.innerHTML = `<div class="rv-head"><h2 class="section-title">客人怎麼說</h2></div>
-      <div class="rv-row">${list.map(r => `<figure class="rv"><blockquote>「${esc(cut(r.text))}」</blockquote><figcaption>${esc(by(r))}的家長</figcaption></figure>`).join("")}</div>`;
+    el.innerHTML = `<div class="rv-head"><h2 class="section-title">${esc(title)}</h2></div>
+      <div class="rv-row rv-car">${cards}</div>
+      <div class="rv-dots">${list.map((_, i) => `<button type="button" aria-label="第 ${i + 1} 則" data-i="${i}"></button>`).join("")}</div>`;
+    const row = el.querySelector(".rv-car"), dots = [...el.querySelectorAll(".rv-dots button")];
+    const cur = () => Math.round(row.scrollLeft / row.clientWidth);
+    const mark = () => dots.forEach((d, i) => d.classList.toggle("on", i === cur()));
+    const go = i => row.scrollTo({ left: i * row.clientWidth, behavior: "smooth" });
+    dots.forEach(d => d.onclick = () => { go(+d.dataset.i); hold(); });
+    row.addEventListener("scroll", () => requestAnimationFrame(mark), { passive: true });
+    let pause = 0; const hold = () => pause = Date.now() + 8000;
+    row.addEventListener("touchstart", hold, { passive: true }); row.addEventListener("mouseenter", hold);
+    setInterval(() => { if (Date.now() > pause && !document.hidden) go((cur() + 1) % list.length); }, 5000);
+    mark();
   }
   el.classList.remove("hidden");
 }

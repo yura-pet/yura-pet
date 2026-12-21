@@ -1,6 +1,6 @@
-import { chrome, esc, toast, copyText, lineHref, lineMessageHref, showReviews } from "./common.js?v=20261221c";
-import { SERVICES, SERVICE_ORDER, money } from "./services.js?v=20261221c";
-import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel, getFrom } from "./db.js?v=20261221c";
+import { chrome, esc, toast, copyText, lineHref, lineMessageHref, showReviews } from "./common.js?v=20261221d";
+import { SERVICES, SERVICE_ORDER, money } from "./services.js?v=20261221d";
+import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel, getFrom } from "./db.js?v=20261221d";
 
 chrome("book", { cta: false });
 
@@ -95,7 +95,7 @@ function stepService() {
       </button>`;
     }).join("")}</div>
     <div class="note">毛孩在身邊 → 一般溝通；已離世 → 離世溝通；走失失聯 → 找寵服務。不確定的話也可以先到 LINE 詢問。</div>`;
-  showReviews($("#rvOne"), { one: true });
+  showReviews($("#rvOne"), { mode: "row" });
   stage.querySelectorAll(".svc").forEach(b => b.onclick = () => {
     if (state.service !== b.dataset.k) {
       Object.assign(state, { service: b.dataset.k, plan: "", method: "", addons: new Set(), agreed: [], picks: [], noFit: false });

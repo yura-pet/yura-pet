@@ -311,3 +311,11 @@ a.plan-row:hover{background:rgba(255,240,231,.7)}
 .stars{display:flex;gap:6px;margin:6px 0}
 .stars button{font-size:28px;line-height:1;background:none;border:0;cursor:pointer;color:#d9c7c0;padding:2px}
 .stars button.on{color:#e0a458}
+/* 回饋輪播（首頁）與一列（預約頁） */
+.rv-car .rv{flex:0 0 100%}
+.rv-car{scrollbar-width:none}.rv-car::-webkit-scrollbar{display:none}
+.rv-dots{display:flex;justify-content:center;gap:6px;margin-top:8px}
+.rv-dots button{width:8px;height:8px;border-radius:50%;border:0;padding:0;background:rgba(92,134,181,.3);cursor:pointer}
+.rv-dots button.on{background:rgba(92,134,181,.9)}
+.rv-label{font-size:14px;color:var(--muted);margin:-2px 0 2px}
+#rvOne{margin-bottom:12px}
