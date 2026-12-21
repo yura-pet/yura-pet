@@ -1540,6 +1540,10 @@ async function release(id) {
 async function copyCare(id) {
   const b = DB.bookings.find(x => x.id === id); if (!b) return;
   const d = /離世/.test(b.service || "");
+  if (b.fbSentAt) { // 隔天已經用 LINE 傳過回饋表，這次只關心、不再附連結
+    const t0 = d ? `${custName(b)}你好，我是 Yura 🕊️\n和${b.pet}溝通完一陣子了，想問問你最近還好嗎？` : `${custName(b)}你好，我是 Yura 🐾\n和${b.pet}溝通完一週了，想問問牠最近還好嗎？有沒有什麼變化？`;
+    return toast(await copyPlain2(t0) ? "已複製關心訊息，貼到 LINE 就可以了" : "複製失敗");
+  }
   const t = d ? `${custName(b)}你好，我是 Yura 🕊️\n和${b.pet}溝通完一陣子了，想問問你最近還好嗎？\n如果方便，想請你花一分鐘告訴我這次溝通的感覺，幫助我做得更好：\n${fbLink(b)}`
     : `${custName(b)}你好，我是 Yura 🐾\n和${b.pet}溝通完一週了，想問問牠最近還好嗎？有沒有什麼變化？\n如果方便，也想請你花一分鐘填一下回饋，幫助我做得更好：\n${fbLink(b)}`;
   toast(await copyPlain2(t) ? "已複製關心訊息，貼到 LINE 就可以了" : "複製失敗");
