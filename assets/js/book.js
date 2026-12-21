@@ -1,6 +1,6 @@
-import { chrome, esc, toast, copyText, lineHref, lineMessageHref, showReviews } from "./common.js?v=20261221b";
-import { SERVICES, SERVICE_ORDER, money } from "./services.js?v=20261221b";
-import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel, getFrom } from "./db.js?v=20261221b";
+import { chrome, esc, toast, copyText, lineHref, lineMessageHref, showReviews } from "./common.js?v=20261221c";
+import { SERVICES, SERVICE_ORDER, money } from "./services.js?v=20261221c";
+import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel, getFrom } from "./db.js?v=20261221c";
 
 chrome("book", { cta: false });
 
@@ -475,7 +475,7 @@ function bankHtml() {
 }
 
 function stepDone() {
-  const text = ["【Yura 線上預約】", "", ...state.summary.map(([k, v]) => `${k}：${v}`), `預估金額：${money(total())}`, "", "毛孩照片會另外傳送。"].join("\n");
+  const text = ["【Yura 線上預約】", "", ...state.summary.map(([k, v]) => `${k}：${v}`), `預估金額：${money(total())}`, ...(state.code && state.code.length >= 12 ? [`預約編號：#${state.code}`] : []), "", "毛孩照片會另外傳送。"].join("\n");
   const h = lineHref(settings);
   const send = lineMessageHref(settings, text);
   stage.innerHTML = `

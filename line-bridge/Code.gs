@@ -13,9 +13,10 @@
  *   1. 指令碼屬性再加一個 ADMIN_USER_ID = LINE Developers → Basic settings 最下面的「Your user ID」
  *   2. 執行一次 notifySetup 函式，允許權限 → 你的 LINE 會收到「設定完成」
  *
- * 寄信給客人（預約確認信＋溝通前一天提醒），用你的 Google 帳號寄出：
- *   1. 先執行 mailPreview → 兩封範例信會寄到你自己的信箱，看看內容
- *   2. 內容 OK，再執行 mailOn 開始寄（只寄開啟之後的新預約）；想停就執行 mailOff
+ * 用 LINE 通知客人（預約資訊卡片＋溝通前一天提醒），不寄 Email：
+ *   1. 先執行 cardPreview → 一張範例卡片和一則範例提醒會傳到你自己的 LINE（要有 ADMIN_USER_ID）
+ *   2. 內容 OK，再執行 lineCardOn 開始對客人用；想停就執行 lineCardOff
+ *   ※ 改了 doPost 相關的程式，要「部署 → 管理部署作業 → 編輯 → 版本選新版本 → 部署」才會生效
  *
  * 改用 Lark 通知（新預約、預約前提醒、每天早上的行程＋待辦）：
  *   1. 指令碼屬性加 LARK_WEBHOOK = Lark 群組「自訂機器人」的 Webhook 網址
@@ -78,6 +79,8 @@ function handle(ev) {
   var user = { name: profile.displayName || '', picture: profile.pictureUrl || '', lastAt: ts, lastText: (msg.text || '').slice(0, 80) };
   if (em) user.email = em[1].toLowerCase();
   fsUpdate('lineUsers/' + uid, user);
+  // 客人從預約頁按「傳到 LINE」傳來的預約資料 → 回一張預約資訊卡片
+  if (m.type === 'text' && ev.replyToken) { try { bookingCard_(uid, msg.text, ev.replyToken); } catch (err) { console.error(err); } }
 }
 
 // ---- LINE API ----
@@ -153,7 +156,7 @@ function notifySetup() {
 // 每分鐘自動執行：新預約、預約前提醒、早安行程
 function checkNew() {
   checkNew_(false);
-  if (prop('CLIENT_MAIL') === 'yes') { try { mailClients_(); } catch (e) { console.error(e); } }
+  if (prop('LINE_CARD') === 'yes') { try { lineRemind_(); } catch (e) { console.error(e); } }
   if (prop('LARK_WEBHOOK')) {
     try { remind_(); } catch (e) { console.error(e); }
     try { maybeBrief_(); } catch (e) { console.error(e); }
@@ -437,77 +440,93 @@ function overdueTodos_(date) {
 }
 
 
-// ================= 寄信給客人（預約確認信＋前一天提醒）=================
-var CLIENT_LINE = 'https://lin.ee/pYoY3ar';
-var BANK = '台新銀行（812）帳號 28881004893882';
-var MAIL_FROM_NAME = 'Yura 寵物溝通';
-function isMail_(s) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(s || '').trim()); }
-function estimate_(b) { var m = String(b.note || '').match(/預估金額：(NT\$[\d,]+)/); return m ? m[1] : ''; }
-function whoName_(b) { var n = String(b.customerName || '').trim(); return n && !isMail_(n) && n !== '網站預約' ? n : ''; }
+// ================= 用 LINE 通知客人（預約資訊卡片＋前一天提醒）=================
+var BANK_NAME = '台新銀行（812）';
+var BANK_ACCT = '28881004893882';
+var CARD_BRAND = "Yura｜會畫畫的寵物溝通師";
+var C_BLUE = '#4F6D8F', C_INK = '#314863', C_MUTED = '#6D7E90', C_BG = '#F6EFE6';
 
-function confirmMail_(b) {
-  var hi = whoName_(b) ? whoName_(b) + '你好，' : '你好，';
-  return {
-    subject: '【Yura 寵物溝通】收到你幫' + (b.pet || '毛孩') + '的預約了',
-    body: [hi + '我是 Yura，收到你幫' + (b.pet || '毛孩') + '預約的寵物溝通了 🐾', '',
-      '預約內容：' + svcShort_(b.service),
-      '時間：' + (/^\d{4}-\d{2}-\d{2}$/.test(b.date || '') ? dLabel_(b.date) + ' ' : '') + (b.time || ''),
-      b.method ? '溝通方式：' + b.method : '', '',
-      '接下來還有兩件事：',
-      '1. 在官方 LINE 傳毛孩的照片給我（還沒加好友的話：' + CLIENT_LINE + '）',
-      '2. 完成全額付款，預約才算成功',
-      '   ' + BANK + (estimate_(b) ? '，預估金額 ' + estimate_(b) : ''),
-      '   實際金額以我在 LINE 跟你確認的為準', '',
-      '付款後我會在 LINE 跟你確認。有任何問題，直接在 LINE 問我就好。', '',
-      'Yura', '寵物溝通師｜理解毛孩，放下煩惱'].filter(function (x, i, a) { return x !== '' || a[i - 1] !== ''; }).join('\n')
-  };
+function fsGet_(path) {
+  var r = UrlFetchApp.fetch(FS + path, { muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'x-goog-user-project': PROJECT } });
+  if (r.getResponseCode() === 404) return null;
+  if (r.getResponseCode() >= 300) throw new Error('Firestore ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 300));
+  var d = JSON.parse(r.getContentText()); var o = fromFields_(d.fields || {}); o._id = d.name.split('/').pop(); return o;
 }
-function remindMail_(b) {
-  var hi = whoName_(b) ? whoName_(b) + '你好，' : '你好，';
-  return {
-    subject: '【Yura 寵物溝通】明天 ' + (b.time || '') + ' 和' + (b.pet || '毛孩') + '的溝通',
-    body: [hi + '提醒你，明天 ' + dLabel_(b.date) + ' ' + (b.time || '') + ' 是' + (b.pet || '毛孩') + '的寵物溝通 🐾', '',
-      '溝通前可以先把想問的問題整理好，最重要的放前面。',
-      '當天請留意官方 LINE 的訊息，我會在那裡跟你聯絡。',
-      '如果臨時有狀況，請盡早在 LINE 告訴我：' + CLIENT_LINE, '',
-      '明天見！', 'Yura'].join('\n')
-  };
+function lineApi_(path, body) {
+  var r = UrlFetchApp.fetch('https://api.line.me/v2/bot/message/' + path, {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + prop('LINE_TOKEN') }, payload: JSON.stringify(body) });
+  if (r.getResponseCode() >= 300) throw new Error('LINE ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 300));
 }
-function sendMail_(to, m) { MailApp.sendEmail({ to: to, subject: m.subject, body: m.body, name: MAIL_FROM_NAME }); }
+function amountOf_(b) {
+  if (Number(b.total) > 0) return 'NT$' + Number(b.total).toLocaleString('en-US');
+  var m = String(b.note || '').match(/預估金額：(NT\$[\d,]+)/); return m ? m[1] : '以 Yura 確認為準';
+}
+function svcLine_(b) { return svcShort_(b.service) + (b.method ? '／' + b.method : ''); }
+function row_(label, value) {
+  return { type: 'box', layout: 'baseline', spacing: 'md', contents: [
+    { type: 'text', text: label, size: 'sm', color: C_MUTED, flex: 2 },
+    { type: 'text', text: String(value || '—'), size: 'sm', color: C_INK, weight: 'bold', wrap: true, flex: 5 }] };
+}
+function cardOf_(b) {
+  var dt = /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') ? b.date.replace(/-/g, '/') + '（' + WD_[new Date(b.date + 'T12:00:00+08:00').getUTCDay()] + '）' : '待安排';
+  var tiny = function (t) { return { type: 'text', text: t, size: 'xs', color: C_MUTED, wrap: true }; };
+  return { type: 'flex', altText: '🐾 預約資訊確認：' + dt + ' ' + (b.time || ''), contents: {
+    type: 'bubble',
+    header: { type: 'box', layout: 'vertical', backgroundColor: C_BG, paddingAll: '16px', contents: [
+      { type: 'text', text: '🐾 預約資訊確認', weight: 'bold', size: 'lg', color: C_INK },
+      { type: 'text', text: CARD_BRAND, size: 'xs', color: C_BLUE }] },
+    body: { type: 'box', layout: 'vertical', spacing: 'md', contents: [
+      row_('🐾 毛孩', b.pet), row_('📅 日期', dt), row_('⏰ 時間', b.time), row_('📋 項目', svcLine_(b)), row_('💰 金額', amountOf_(b)),
+      { type: 'separator', margin: 'lg' },
+      { type: 'text', text: '🏦 匯款資訊', size: 'sm', color: C_MUTED, margin: 'lg' },
+      { type: 'text', text: BANK_NAME, size: 'sm', color: C_INK },
+      { type: 'text', text: BANK_ACCT, size: 'xl', weight: 'bold', color: C_INK },
+      { type: 'separator', margin: 'lg' },
+      { type: 'box', layout: 'vertical', spacing: 'sm', margin: 'lg', contents: [
+        tiny('我確認時間後會在這裡回覆你，完成全額付款，才算預約成功 ✨'),
+        tiny('匯款後，請回傳：匯款金額、帳號末五碼'),
+        tiny('收到後我會盡快為你確認，謝謝你 🤍')] }] },
+    footer: { type: 'box', layout: 'vertical', contents: [
+      { type: 'button', style: 'primary', color: C_BLUE, height: 'sm',
+        action: { type: 'clipboard', label: '📋 一鍵複製帳號', clipboardText: BANK_ACCT } }] } } };
+}
+function remindText_(b) {
+  return '🐾 提醒你，明天 ' + dLabel_(b.date) + ' ' + b.time + ' 是' + (b.pet || '毛孩') + '的寵物溝通～\n\n'
+    + '溝通前可以先把想問的問題整理好，最重要的放前面。\n'
+    + '當天我會在這裡跟你聯絡，臨時有狀況請盡早告訴我 🙏\n\nYura';
+}
 
-function mailClients_() {
-  var since = Number(prop('MAIL_SINCE') || 0); if (!since) return;
-  var now = twNow_();
-  // ① 新的網站預約 → 確認信
-  fsRecent_('bookings', Math.max(since, now.ms - 3 * 86400000)).forEach(function (b) {
-    if (!b.web || b.deletedAt || b.mailConfirmAt || !LIVE_[b.status] || !isMail_(b.contact)) return;
-    sendMail_(String(b.contact).trim(), confirmMail_(b));
-    fsUpdate('bookings/' + b._id, { mailConfirmAt: Date.now() });
-  });
-  // ② 明天的預約（已確認的）→ 早上 10 點後寄提醒
-  if (now.hm < '10:00') return;
+// 客人傳來的預約資料裡有「預約編號：#xxxx」→ 對應網站預約，回卡片，記下客人的 LINE
+function bookingCard_(uid, text, replyToken) {
+  if (prop('LINE_CARD') !== 'yes' && uid !== prop('ADMIN_USER_ID')) return; // 還沒開：只有你自己測試時會回
+  var m = String(text || '').match(/預約編號[：:]\s*#?([A-Za-z0-9]{12,40})/); if (!m) return;
+  var b = fsGet_('bookings/' + m[1]); if (!b || b.deletedAt || !b.web) return;
+  if (b.lineUserId && b.lineUserId !== uid) return; // 別人的預約，不回
+  if (!b.lineUserId) fsUpdate('bookings/' + b._id, { lineUserId: uid });
+  lineApi_('reply', { replyToken: replyToken, messages: [cardOf_(b)] });
+}
+// 每分鐘的檢查會跑：早上 10 點後，提醒明天已確認、有 LINE 的客人
+function lineRemind_() {
+  var now = twNow_(); if (now.hm < '10:00') return;
   var tmr = Utilities.formatDate(new Date(now.ms + 86400000), 'Asia/Taipei', 'yyyy-MM-dd');
   fsWhereEq_('bookings', 'date', tmr).forEach(function (b) {
-    if (b.deletedAt || b.status !== 'booked' || b.mailRemindAt || !isMail_(b.contact) || !/^\d{2}:\d{2}$/.test(b.time || '')) return;
-    sendMail_(String(b.contact).trim(), remindMail_(b));
-    fsUpdate('bookings/' + b._id, { mailRemindAt: Date.now() });
+    if (b.deletedAt || b.status !== 'booked' || b.lineRemindAt || !b.lineUserId || !/^\d{2}:\d{2}$/.test(b.time || '')) return;
+    lineApi_('push', { to: b.lineUserId, messages: [{ type: 'text', text: remindText_(b) }] });
+    fsUpdate('bookings/' + b._id, { lineRemindAt: Date.now() });
   });
 }
 
-// 先看看：兩封範例信寄到你自己的信箱（不會寄給客人）
-function mailPreview() {
-  var me = Session.getEffectiveUser().getEmail();
+// 先看看：範例卡片和範例提醒傳到你自己的 LINE（不會傳給客人）
+function cardPreview() {
+  if (!prop('ADMIN_USER_ID')) throw new Error('還沒設定指令碼屬性 ADMIN_USER_ID（LINE Developers → Basic settings →「Your user ID」）');
   var tmr = Utilities.formatDate(new Date(Date.now() + 86400000), 'Asia/Taipei', 'yyyy-MM-dd');
-  var demo = { pet: '豆豆', customerName: '王小姐', service: '一般寵物溝通｜單寵＋似顏繪', date: tmr, time: '19:00', method: '語音', note: '預估金額：NT$2,680' };
-  var a = confirmMail_(demo), b = remindMail_(demo);
-  sendMail_(me, { subject: '【範例】' + a.subject, body: a.body });
-  sendMail_(me, { subject: '【範例】' + b.subject, body: b.body });
-  Logger.log('✅ 兩封範例信寄到 ' + me + ' 了，去信箱看看');
+  var demo = { pet: '豆豆', service: '一般寵物溝通｜單寵溝通（1 隻）', method: '照片＋語音', date: tmr, time: '19:00', note: '預估金額：NT$2,680' };
+  lineApi_('push', { to: prop('ADMIN_USER_ID'), messages: [cardOf_(demo), { type: 'text', text: '【範例】' + remindText_(demo) }] });
+  Logger.log('✅ 範例卡片和範例提醒傳到你的 LINE 了，去看看');
 }
-// 開始寄（只寄開啟之後的新預約；前一天提醒會寄給明天已確認、有 Email 的預約）
-function mailOn() {
-  var sp = PropertiesService.getScriptProperties();
-  sp.setProperty('CLIENT_MAIL', 'yes'); sp.setProperty('MAIL_SINCE', String(Date.now()));
-  Logger.log('✅ 開始寄信給客人了');
-}
+function lineCardOn() { PropertiesService.getScriptProperties().setProperty('LINE_CARD', 'yes'); Logger.log('✅ 開始用 LINE 卡片和提醒通知客人了'); }
+function lineCardOff() { PropertiesService.getScriptProperties().setProperty('LINE_CARD', 'no'); Logger.log('已停止用 LINE 通知客人'); }
+// 停掉以前的 Email（已經不寄了，留著這個開關以防萬一）
 function mailOff() { PropertiesService.getScriptProperties().setProperty('CLIENT_MAIL', 'no'); Logger.log('已停止寄信給客人'); }
