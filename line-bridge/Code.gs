@@ -466,7 +466,8 @@ function overdueTodos_(date) {
 var BANK_NAME = '台新銀行（812）';
 var BANK_ACCT = '28881004893882';
 var CARD_BRAND = "Yura｜會畫畫的寵物溝通師";
-var C_BLUE = '#4F6D8F', C_INK = '#314863', C_MUTED = '#6D7E90', C_BG = '#F6EFE6';
+// 顏色：米色紙感底、藍色外框、棕色字、淡黃色螢光筆底（照 Yura 的品牌風格）
+var C_BLUE = '#5C86B5', C_INK = '#5A3E2B', C_MUTED = '#9A7B63', C_BG = '#F6EEE1', C_PAPER = '#FFFBF3', C_HL = '#FFF1B8', C_LINE = '#C9D8EA';
 
 function fsGet_(path) {
   var r = UrlFetchApp.fetch(FS + path, { muteHttpExceptions: true,
@@ -494,23 +495,28 @@ function row_(label, value) {
 function cardOf_(b) {
   var dt = /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') ? b.date.replace(/-/g, '/') + '（' + WD_[new Date(b.date + 'T12:00:00+08:00').getUTCDay()] + '）' : '待安排';
   var tiny = function (t) { return { type: 'text', text: t, size: 'xs', color: C_MUTED, wrap: true }; };
+  var sep = { type: 'separator', margin: 'lg', color: C_LINE };
   return { type: 'flex', altText: '🐾 預約資訊確認：' + dt + ' ' + (b.time || ''), contents: {
     type: 'bubble',
-    header: { type: 'box', layout: 'vertical', backgroundColor: C_BG, paddingAll: '16px', contents: [
-      { type: 'text', text: '🐾 預約資訊確認', weight: 'bold', size: 'lg', color: C_INK },
-      { type: 'text', text: CARD_BRAND, size: 'xs', color: C_BLUE }] },
-    body: { type: 'box', layout: 'vertical', spacing: 'md', contents: [
-      row_('🐾 毛孩', b.pet), row_('📅 日期', dt), row_('⏰ 時間', b.time), row_('📋 項目', svcLine_(b)), row_('💰 金額', amountOf_(b)),
-      { type: 'separator', margin: 'lg' },
-      { type: 'text', text: '🏦 匯款資訊', size: 'sm', color: C_MUTED, margin: 'lg' },
-      { type: 'text', text: BANK_NAME, size: 'sm', color: C_INK },
-      { type: 'text', text: BANK_ACCT, size: 'xl', weight: 'bold', color: C_INK },
-      { type: 'separator', margin: 'lg' },
-      { type: 'box', layout: 'vertical', spacing: 'sm', margin: 'lg', contents: [
-        tiny('我確認時間後會在這裡回覆你，完成全額付款，才算預約成功 ✨'),
-        tiny('匯款後，請回傳：匯款金額、帳號末五碼'),
-        tiny('收到後我會盡快為你確認，謝謝你 🤍')] }] },
-    footer: { type: 'box', layout: 'vertical', contents: [
+    styles: { body: { backgroundColor: C_BG }, footer: { backgroundColor: C_BG } },
+    body: { type: 'box', layout: 'vertical', paddingAll: '14px', contents: [
+      { type: 'box', layout: 'vertical', spacing: 'md', paddingAll: '16px', cornerRadius: '16px',
+        borderWidth: '2px', borderColor: C_BLUE, backgroundColor: C_PAPER, contents: [
+        { type: 'text', text: '🐾 預約資訊確認', weight: 'bold', size: 'lg', color: C_INK },
+        { type: 'text', text: CARD_BRAND, size: 'xs', color: C_BLUE },
+        sep,
+        row_('🐾 毛孩', b.pet), row_('📅 日期', dt), row_('⏰ 時間', b.time), row_('📋 項目', svcLine_(b)), row_('💰 金額', amountOf_(b)),
+        sep,
+        { type: 'text', text: '🏦 匯款資訊', size: 'sm', color: C_MUTED, margin: 'lg' },
+        { type: 'text', text: BANK_NAME, size: 'sm', color: C_INK },
+        { type: 'box', layout: 'vertical', backgroundColor: C_HL, cornerRadius: '6px', paddingAll: '6px', contents: [
+          { type: 'text', text: BANK_ACCT, size: 'xl', weight: 'bold', color: C_INK }] },
+        sep,
+        { type: 'box', layout: 'vertical', spacing: 'sm', margin: 'lg', contents: [
+          tiny('我確認時間後會在這裡回覆你，完成全額付款，才算預約成功 ✨'),
+          tiny('匯款後，請回傳：匯款金額、帳號末五碼'),
+          tiny('收到後我會盡快為你確認，謝謝你 🤍')] }] }] },
+    footer: { type: 'box', layout: 'vertical', paddingTop: '0px', contents: [
       { type: 'button', style: 'primary', color: C_BLUE, height: 'sm',
         action: { type: 'clipboard', label: '📋 一鍵複製帳號', clipboardText: BANK_ACCT } }] } } };
 }
