@@ -1,5 +1,5 @@
-import { isDemo, rememberFrom, listReviews } from "./db.js?v=20261221d";
-import { CONFIG } from "./config.js?v=20261221d";
+import { isDemo, rememberFrom, listReviews } from "./db.js?v=20261221e";
+import { CONFIG } from "./config.js?v=20261221e";
 
 export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -69,9 +69,19 @@ export function lineMessageHref(s, text) {
 // mode "carousel"：一次一則、自動輪播（首頁）；mode "row"：全部排成一列，左右滑（預約頁）
 export async function showReviews(el, { mode = "carousel", title = "客人怎麼說" } = {}) {
   if (!el) return;
-  const fromDb = await (showReviews.cache ||= listReviews());
+  // 先用網站設定檔裡的回饋馬上顯示；後台的回饋讀到了再一起顯示（最多等 4 秒）
+  const local = CONFIG.defaults.reviews || [];
+  if (local.length && !el.dataset.rvDone) drawReviews(el, local, mode, title);
+  const timeout = new Promise(r => setTimeout(() => r([]), 4000));
+  const fromDb = await Promise.race([(showReviews.cache ||= listReviews()), timeout]);
+  if (!fromDb.length) { if (!local.length) el.classList.add("hidden"); return; }
+  drawReviews(el, [...local, ...fromDb], mode, title);
+}
+function drawReviews(el, all, mode, title) {
+  el.dataset.rvDone = "1";
+  clearInterval(el._rvTimer);
   const seen = new Set(), list = [];
-  [...(CONFIG.defaults.reviews || []), ...fromDb].forEach(r => { const k = String(r.text || "").trim(); if (k && !seen.has(k)) { seen.add(k); list.push(r); } });
+  all.forEach(r => { const k = String(r.text || "").trim(); if (k && !seen.has(k)) { seen.add(k); list.push(r); } });
   if (!list.length) { el.classList.add("hidden"); return; }
   const cap = r => `${esc(r.pet || "")}的家長${r.kind ? "・" + esc(r.kind) : ""}`;
   const cards = list.map(r => `<figure class="rv"><blockquote>「${esc(String(r.text).trim())}」</blockquote><figcaption>— ${cap(r)}</figcaption></figure>`).join("");
@@ -89,7 +99,7 @@ export async function showReviews(el, { mode = "carousel", title = "客人怎麼
     row.addEventListener("scroll", () => requestAnimationFrame(mark), { passive: true });
     let pause = 0; const hold = () => pause = Date.now() + 8000;
     row.addEventListener("touchstart", hold, { passive: true }); row.addEventListener("mouseenter", hold);
-    setInterval(() => { if (Date.now() > pause && !document.hidden) go((cur() + 1) % list.length); }, 5000);
+    el._rvTimer = setInterval(() => { if (Date.now() > pause && !document.hidden) go((cur() + 1) % list.length); }, 5000);
     mark();
   }
   el.classList.remove("hidden");
