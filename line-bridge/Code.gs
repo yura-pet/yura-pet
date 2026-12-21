@@ -246,11 +246,13 @@ function postLark_(text) {
   if (r.getResponseCode() >= 300 || (body.code && body.code !== 0)) throw new Error('Lark ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 300));
 }
 
-// 把給你自己的所有提醒（新預約、匯款、預約前、早安行程、行程表、未付款）改成傳到你的 LINE，不再傳 Lark
+// 把給你自己的提醒（新預約、匯款、預約前、早安行程、未付款）改成傳到你的 LINE，不再傳 Lark；行程表的事前提醒關掉
 function alertsToLine() {
   if (!prop('ADMIN_USER_ID')) throw new Error('還沒設定指令碼屬性 ADMIN_USER_ID（LINE Developers → Basic settings →「Your user ID」）');
-  PropertiesService.getScriptProperties().setProperty('NOTIFY_TO', 'line');
-  pushToMe_('✅ 之後的提醒都會傳到這裡：新預約、客人匯款、預約前提醒、每天早上的行程和待辦、行程表提醒、超過 24 小時沒付款。Lark 不會再收到了。');
+  var sp = PropertiesService.getScriptProperties();
+  sp.setProperty('NOTIFY_TO', 'line');
+  sp.setProperty('PLAN_REMIND_MIN', '0'); // 行程表每件事開始前的提醒關掉（省官方 LINE 的則數）
+  pushToMe_('✅ 之後的提醒都會傳到這裡：新預約、客人匯款、預約前提醒、每天早上的行程和待辦、超過 24 小時沒付款。\n行程表每件事開始前的提醒已經關掉了。Lark 不會再收到了。');
   Logger.log('✅ 改好了，你的 LINE 應該收到一則訊息');
 }
 // 想改回 Lark 就執行這個
