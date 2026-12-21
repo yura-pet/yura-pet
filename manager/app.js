@@ -1498,7 +1498,7 @@ function renderCare() {
   const said = DB.bookings.filter(b => active(b) && payOf(b) && pay(b).st !== "paid").sort(byTime);
   const late = DB.bookings.filter(b => b.web && ["pending", "booked"].includes(b.status) && !payOf(b) && !b.balancePaid && b.createdAt && Date.now() - b.createdAt > 24 * 3600e3 && b.date >= t).sort((a, b) => a.createdAt - b.createdAt);
   // ⑥ 溝通完 7 到 21 天、還沒關心過
-  const care = DB.bookings.filter(b => ["booked", "done"].includes(b.status) && !b.followedAt && /^\d{4}-\d{2}-\d{2}$/.test(b.date || "") && b.date < t && daysBetween(b.date, t) >= 7 && daysBetween(b.date, t) <= 21 && !/^加購|聊天服務/.test(b.service || "")).sort(byTime);
+  const care = DB.bookings.filter(b => ["booked", "done"].includes(b.status) && !b.followedAt && /^\d{4}-\d{2}-\d{2}$/.test(b.date || "") && b.date < t && daysBetween(b.date, t) >= 5 && daysBetween(b.date, t) <= 21 && !/^加購|聊天服務/.test(b.service || "")).sort(byTime);
   // ⑧ 超度、生辰資料：溝通完 7 天以上可以清掉
   const sec = DB.bookings.filter(b => hasSecret(b) && (b.status === "cancelled" || (b.date < t && daysBetween(b.date, t) >= 7)));
   const who = b => `<b>${esc(b.pet)}｜${esc(custName(b))}</b>`;
@@ -1510,7 +1510,7 @@ function renderCare() {
     panel("⏳ 送出超過 24 小時，還沒匯款", "可以複製提醒訊息貼到 LINE；客人不約了，就按「取消並放出時段」。",
       late.map(b => `<div class="row"><div class="who">${who(b)}<div>${dLabel(b.date)} ${esc(b.time)}・${ago(b.createdAt)}送出</div></div>
         <div class="amt"><button class="btn small" type="button" data-remindpay="${b.id}">複製提醒</button><br><button class="btn small" type="button" data-release="${b.id}">取消並放出時段</button></div></div>`).join("")) +
-    panel("💬 溝通完一週了，關心一下", "複製關心訊息貼到 LINE（裡面附回饋表連結）。傳了就按「關心過了」，這筆就不會再出現。",
+    panel("💬 溝通完 5 天以上，關心一下", "複製關心訊息貼到 LINE（裡面附回饋表連結）。傳了就按「關心過了」，這筆就不會再出現。",
       care.map(b => `<div class="row"><div class="who">${who(b)}<div>${dLabel(b.date)} 溝通・${esc(b.service || "")}</div></div>
         <div class="amt"><button class="btn small primary" type="button" data-care="${b.id}">複製訊息</button><br><button class="btn small" type="button" data-cared="${b.id}">關心過了</button></div></div>`).join("")) +
     panel("🧹 可以清掉的超度・生辰資料", "這些預約的備註裡有主人的身分證字號、生辰或電話。超度或占卜都完成了，就可以按「清掉」，只會刪這幾行，其他內容不動。刪了就救不回來，按之前會再問你一次。",
@@ -1545,7 +1545,7 @@ async function copyCare(id) {
     return toast(await copyPlain2(t0) ? "已複製關心訊息，貼到 LINE 就可以了" : "複製失敗");
   }
   const t = d ? `${custName(b)}你好，我是 Yura 🕊️\n和${b.pet}溝通完一陣子了，想問問你最近還好嗎？\n如果方便，想請你花一分鐘告訴我這次溝通的感覺，幫助我做得更好：\n${fbLink(b)}`
-    : `${custName(b)}你好，我是 Yura 🐾\n和${b.pet}溝通完一週了，想問問牠最近還好嗎？有沒有什麼變化？\n如果方便，也想請你花一分鐘填一下回饋，幫助我做得更好：\n${fbLink(b)}`;
+    : `${custName(b)}你好，我是 Yura 🐾\n和${b.pet}溝通完幾天了，想問問牠最近還好嗎？有沒有什麼變化？\n如果方便，也想請你花一分鐘填一下回饋，幫助我做得更好：\n${fbLink(b)}`;
   toast(await copyPlain2(t) ? "已複製關心訊息，貼到 LINE 就可以了" : "複製失敗");
 }
 async function cared(id) { const b = DB.bookings.find(x => x.id === id); if (b) try { await put("bookings", { ...b, followedAt: Date.now() }); toast("已記下 ✔"); } catch {} }
