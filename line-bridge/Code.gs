@@ -160,7 +160,9 @@ function checkNew() {
     try { lineRemind_(); } catch (e) { console.error(e); }
     try { if (new Date().getMinutes() % 10 === 5) lineFeedback_(); } catch (e) { console.error(e); } // 每 10 分鐘看一次就好
   }
-  if (prop('LARK_WEBHOOK') || toLine_()) {
+  if (toLine_()) { // 改傳 LINE 後：只傳「有新預約」；想要預約前提醒就執行 alertsRemindOn
+    if (prop('REMIND_ON_LINE') === 'yes') { try { remind_(); } catch (e) { console.error(e); } }
+  } else if (prop('LARK_WEBHOOK')) {
     try { remind_(); } catch (e) { console.error(e); }
     try { maybeBrief_(); } catch (e) { console.error(e); }
     try { remindPlans_(); } catch (e) { console.error(e); }
@@ -182,7 +184,7 @@ function checkNew_(silent) {
     });
     fsRecent_('payments', since).forEach(function (p) {
       if (p.notifiedAt) return;
-      if (!silent) notify_(['💰 客人說已經匯款了', '',
+      if (!silent && !toLine_()) notify_(['💰 客人說已經匯款了', '',
         '匯款人：' + (p.payer || ''), '帳號後五碼：' + (p.last5 || ''), '金額：NT$' + Number(p.amount || 0).toLocaleString('en-US'),
         '', '對帳後到後台按「付清」👉 ' + MANAGER_URL].join('\n'));
       fsUpdate('payments/' + p._id, { notifiedAt: Date.now() });
@@ -246,15 +248,18 @@ function postLark_(text) {
   if (r.getResponseCode() >= 300 || (body.code && body.code !== 0)) throw new Error('Lark ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 300));
 }
 
-// 把給你自己的提醒（新預約、匯款、預約前、早安行程、未付款）改成傳到你的 LINE，不再傳 Lark；行程表的事前提醒關掉
+// 給你自己的提醒改成：只有「有新預約」傳到你的 LINE，其他到後台看；Lark 不再收到（只留預約，省官方 LINE 的則數）
 function alertsToLine() {
   if (!prop('ADMIN_USER_ID')) throw new Error('還沒設定指令碼屬性 ADMIN_USER_ID（LINE Developers → Basic settings →「Your user ID」）');
   var sp = PropertiesService.getScriptProperties();
   sp.setProperty('NOTIFY_TO', 'line');
   sp.setProperty('PLAN_REMIND_MIN', '0'); // 行程表每件事開始前的提醒關掉（省官方 LINE 的則數）
-  pushToMe_('✅ 之後的提醒都會傳到這裡：新預約、客人匯款、預約前提醒、每天早上的行程和待辦、超過 24 小時沒付款。\n行程表每件事開始前的提醒已經關掉了。Lark 不會再收到了。');
+  pushToMe_('✅ 之後有客人在網站預約，會在這裡通知你。\n匯款、行程、待辦這些請到後台看，Lark 也不會再收到了。');
   Logger.log('✅ 改好了，你的 LINE 應該收到一則訊息');
 }
+// 想在 LINE 也收到「預約前 30、15 分鐘」的提醒就執行這個；不要了就執行 alertsRemindOff
+function alertsRemindOn() { PropertiesService.getScriptProperties().setProperty('REMIND_ON_LINE', 'yes'); Logger.log('✅ 預約前提醒會傳到 LINE'); }
+function alertsRemindOff() { PropertiesService.getScriptProperties().setProperty('REMIND_ON_LINE', 'no'); Logger.log('已關掉預約前提醒'); }
 // 想改回 Lark 就執行這個
 function alertsToLark() { PropertiesService.getScriptProperties().setProperty('NOTIFY_TO', 'lark'); Logger.log('已改回 Lark'); }
 
