@@ -319,3 +319,4 @@ a.plan-row:hover{background:rgba(255,240,231,.7)}
 .rv-dots button.on{background:rgba(92,134,181,.9)}
 .rv-label{font-size:14px;color:var(--muted);margin:-2px 0 2px}
 #rvOne{margin-bottom:12px}
+.rv-row{scrollbar-width:none}.rv-row::-webkit-scrollbar{display:none}
