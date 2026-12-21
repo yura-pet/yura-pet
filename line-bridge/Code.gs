@@ -160,7 +160,7 @@ function checkNew() {
     try { lineRemind_(); } catch (e) { console.error(e); }
     try { if (new Date().getMinutes() % 10 === 5) lineFeedback_(); } catch (e) { console.error(e); } // 每 10 分鐘看一次就好
   }
-  if (prop('LARK_WEBHOOK')) {
+  if (prop('LARK_WEBHOOK') || toLine_()) {
     try { remind_(); } catch (e) { console.error(e); }
     try { maybeBrief_(); } catch (e) { console.error(e); }
     try { remindPlans_(); } catch (e) { console.error(e); }
@@ -229,7 +229,9 @@ function fromFields_(f) {
 
 // ================= Lark 通知 =================
 // 有設定 LARK_WEBHOOK：傳到 Lark（ALSO_LINE=yes 才另外傳 LINE）；沒有：照舊傳 LINE
+function toLine_() { return prop('NOTIFY_TO') === 'line' && !!prop('ADMIN_USER_ID'); }
 function notify_(text) {
+  if (toLine_()) { pushToMe_(text); return; } // 改成全部傳到你的 LINE（執行 alertsToLine）
   if (prop('LARK_WEBHOOK')) {
     postLark_(text);
     if (prop('ALSO_LINE') === 'yes' && prop('ADMIN_USER_ID')) pushToMe_(text);
@@ -243,6 +245,16 @@ function postLark_(text) {
   var body = {}; try { body = JSON.parse(r.getContentText()); } catch (e) {}
   if (r.getResponseCode() >= 300 || (body.code && body.code !== 0)) throw new Error('Lark ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 300));
 }
+
+// 把給你自己的所有提醒（新預約、匯款、預約前、早安行程、行程表、未付款）改成傳到你的 LINE，不再傳 Lark
+function alertsToLine() {
+  if (!prop('ADMIN_USER_ID')) throw new Error('還沒設定指令碼屬性 ADMIN_USER_ID（LINE Developers → Basic settings →「Your user ID」）');
+  PropertiesService.getScriptProperties().setProperty('NOTIFY_TO', 'line');
+  pushToMe_('✅ 之後的提醒都會傳到這裡：新預約、客人匯款、預約前提醒、每天早上的行程和待辦、行程表提醒、超過 24 小時沒付款。Lark 不會再收到了。');
+  Logger.log('✅ 改好了，你的 LINE 應該收到一則訊息');
+}
+// 想改回 Lark 就執行這個
+function alertsToLark() { PropertiesService.getScriptProperties().setProperty('NOTIFY_TO', 'lark'); Logger.log('已改回 Lark'); }
 
 // 第一次執行：傳一則測試訊息到 Lark，並確認每分鐘的檢查有在跑
 function larkSetup() {
@@ -317,7 +329,7 @@ function maybeBrief_() {
   var now = twNow_(), sp = PropertiesService.getScriptProperties();
   if (now.hm < briefTime_() || sp.getProperty('LAST_BRIEF') === now.date) return;
   sp.setProperty('LAST_BRIEF', now.date);
-  postLark_(briefText_());
+  notify_(briefText_());
 }
 function briefText_() {
   var now = twNow_(), all = fsAll_('bookings').filter(function (b) { return !b.deletedAt; });
@@ -430,7 +442,7 @@ function remindPlans_() {
     var hm = ('0' + m[1]).slice(-2) + ':' + m[2], key = p.id + '@' + hm;
     var left = slotMs_(now.date, hm) - now.ms;
     if (left <= 0 || left > min * 60000 || st.keys.indexOf(key) >= 0) return;
-    postLark_([(p.todo ? '○ ' : '📌 ') + Math.ceil(left / 60000) + ' 分鐘後：' + p.title, hm + (p.note ? '｜' + String(p.note).slice(0, 100) : '')].join('\n'));
+    notify_([(p.todo ? '○ ' : '📌 ') + Math.ceil(left / 60000) + ' 分鐘後：' + p.title, hm + (p.note ? '｜' + String(p.note).slice(0, 100) : '')].join('\n'));
     st.keys.push(key); changed = true;
   });
   if (changed) sp.setProperty('PLAN_REMINDED', JSON.stringify(st));
