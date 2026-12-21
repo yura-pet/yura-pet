@@ -1,7 +1,7 @@
 // 資料存取層
 // - 有填 Firebase 設定：可預約時段照「Yura 預約管理」後台的設定，客人送出的預約會直接存進後台
 // - 沒填：照 config.js 的固定時段，預約只透過 LINE 傳送
-import { CONFIG } from "./config.js?v=20261221a";
+import { CONFIG } from "./config.js?v=20261221b";
 
 export const isLive = !!(CONFIG.firebase && CONFIG.firebase.apiKey && CONFIG.firebase.projectId);
 export const isDemo = !isLive;
@@ -112,8 +112,9 @@ export async function createBooking(data) {
     data.customTimes ? `自己提供的時間：${s(data.customTimes, 500)}` : "",
     (data.addons || []).length ? `加購：${data.addons.map(a => s(a.label, 60)).join("、")}` : "",
     `預估金額：NT$${Number(data.total || 0).toLocaleString("en-US")}`,
-    data.customer && data.customer.heard ? `怎麼知道 Yura：${s(data.customer.heard, 30)}` : "",
-    data.customer && data.customer.email ? `Email：${s(data.customer.email, 200)}` : ""
+    data.customer && data.customer.heard ? `怎麼知道 Yura：${s(data.customer.heard, 80)}` : "",
+    data.customer && data.customer.email ? `Email：${s(data.customer.email, 200)}` : "",
+    data.from ? `進站連結：${s(data.from, 20)}` : ""
   ].filter(Boolean).join("\n").slice(0, 6000);
   const owner = ((data.fields || []).find(f => f.key === "ownerName") || {}).value || "";
   const booking = {
@@ -121,7 +122,7 @@ export async function createBooking(data) {
     customerName: s(owner || (data.customer || {}).email || "網站預約", 100), contact: s((data.customer || {}).email, 200),
     pet: s(data.petName, 200) || "（未填）",
     service: `${s(data.serviceName, 40)}｜${s(data.planLabel, 80)}`,
-    source: s((data.customer || {}).heard, 30) || "網站預約", channel: "官方LINE", method: s(data.method, 20), ext: ext ? ext.key.replace("ext", "") : "",
+    source: s((data.customer || {}).heard, 80) || "網站預約", channel: "官方LINE", method: s(data.method, 20), ext: ext ? ext.key.replace("ext", "") : "",
     date: pick ? pick.date : twToday(), time: pick ? pick.time : "待安排",
     total: null, deposit: null, depositPaid: false, balancePaid: false, paidAt: "", note
   };
@@ -150,3 +151,46 @@ export async function submitPayment(bookingId, payer, last5, amount) {
   });
   return true;
 }
+
+// ---------- 公開：客人溝通後的回饋 ----------
+export async function submitFeedback(f) {
+  if (!isLive) throw new Error("NOT_LIVE");
+  const { fs, db } = await fb();
+  const s = (v, n) => String(v ?? "").trim().slice(0, n);
+  await fs.addDoc(fs.collection(db, "feedback"), {
+    bookingId: s(f.bookingId, 40), pet: s(f.pet, 100), kind: s(f.kind, 20),
+    stars: Math.min(5, Math.max(1, Math.round(Number(f.stars) || 5))), change: s(f.change, 20),
+    text: s(f.text, 2000), share: s(f.share, 20), createdAt: Date.now()
+  });
+}
+
+// ---------- 公開：放上網站的回饋（後台按「放上網站」的才會出現）----------
+export async function listReviews() {
+  if (!isLive) return [];
+  try {
+    const { fs, db } = await fb();
+    const snap = await fs.getDocs(fs.collection(db, "reviews"));
+    return snap.docs.map(d => d.data()).filter(r => r && r.text)
+      .sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || (b.createdAt || 0) - (a.createdAt || 0));
+  } catch (e) { console.warn("讀不到客人回饋", e); return []; }
+}
+
+// ---------- 公開：陪跑班候補登記 ----------
+export async function submitWaitlist(w) {
+  if (!isLive) throw new Error("NOT_LIVE");
+  const { fs, db } = await fb();
+  const s = (v, n) => String(v ?? "").trim().slice(0, n);
+  await fs.addDoc(fs.collection(db, "waitlist"), {
+    name: s(w.name, 50), contact: s(w.contact, 100), pet: s(w.pet, 50),
+    issues: s(w.issues, 200), more: s(w.more, 1000), createdAt: Date.now()
+  });
+}
+
+// ---------- 從哪個連結進來（例如 book.html?from=精選）----------
+export function rememberFrom() {
+  try {
+    const f = new URLSearchParams(location.search).get("from");
+    if (f) sessionStorage.setItem("yura_from", f.replace(/[<>\n\r]/g, "").slice(0, 20));
+  } catch {}
+}
+export function getFrom() { try { return sessionStorage.getItem("yura_from") || ""; } catch { return ""; } }

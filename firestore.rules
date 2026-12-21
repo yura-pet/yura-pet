@@ -56,6 +56,34 @@ service cloud.firestore {
     match /lineMessages/{id} { allow read, write: if isAdmin(); }
     // Yura 行程表（schedule 頁）自己的行程和待辦：只有你
     match /plans/{id} { allow read, write: if isAdmin(); }
+    // 客人溝通後填的回饋：客人只能新增，只有你看得到
+    match /feedback/{id} {
+      allow read, update, delete: if isAdmin();
+      allow create: if isAdmin() || (
+        request.resource.data.keys().hasOnly(['bookingId', 'pet', 'kind', 'stars', 'change', 'text', 'share', 'createdAt'])
+        && request.resource.data.stars is int && request.resource.data.stars >= 1 && request.resource.data.stars <= 5
+        && maxLen(request.resource.data.text, 2000) && request.resource.data.text.size() > 0
+        && maxLen(request.resource.data.pet, 100) && maxLen(request.resource.data.kind, 20)
+        && maxLen(request.resource.data.change, 20) && maxLen(request.resource.data.share, 20)
+        && maxLen(request.resource.data.bookingId, 40)
+      );
+    }
+    // 放上網站的回饋：大家都能看，只有你能改
+    match /reviews/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    // 陪跑班候補登記：客人只能新增，只有你看得到
+    match /waitlist/{id} {
+      allow read, update, delete: if isAdmin();
+      allow create: if isAdmin() || (
+        request.resource.data.keys().hasOnly(['name', 'contact', 'pet', 'issues', 'more', 'createdAt'])
+        && maxLen(request.resource.data.name, 50) && request.resource.data.name.size() > 0
+        && maxLen(request.resource.data.contact, 100) && request.resource.data.contact.size() > 0
+        && maxLen(request.resource.data.pet, 50) && maxLen(request.resource.data.issues, 200)
+        && maxLen(request.resource.data.more, 1000)
+      );
+    }
     // 客人填的匯款資料（匯款人、帳號後五碼），只能新增一次，只有你看得到
     match /payments/{id} {
       allow read, update, delete: if isAdmin();

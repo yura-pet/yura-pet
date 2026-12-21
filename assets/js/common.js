@@ -1,9 +1,10 @@
-import { isDemo } from "./db.js?v=20261221a";
-import { CONFIG } from "./config.js?v=20261221a";
+import { isDemo, rememberFrom, listReviews } from "./db.js?v=20261221b";
+import { CONFIG } from "./config.js?v=20261221b";
 
 export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 export function chrome(active, { cta = true } = {}) {
+  rememberFrom();
   const links = [
     ["index.html", "服務總覽", "home"],
     ["about.html", "認識 Yura", "about"],
@@ -62,4 +63,21 @@ export function lineMessageHref(s, text) {
   if (!s.lineId) return "";
   const id = s.lineId.startsWith("@") ? s.lineId : "@" + s.lineId;
   return `https://line.me/R/oaMessage/${encodeURIComponent(id)}/?${encodeURIComponent(text)}`;
+}
+
+// 客人回饋（精簡版）：後台按「放上網站」的回饋，最多顯示 max 則；沒有就整塊不顯示
+export async function showReviews(el, { max = 3, one = false } = {}) {
+  if (!el) return;
+  const list = (await (showReviews.cache ||= listReviews())).slice(0, one ? 12 : max);
+  if (!list.length) { el.classList.add("hidden"); return; }
+  const cut = t => { t = String(t).replace(/\s+/g, " ").trim(); return t.length > 70 ? t.slice(0, 68) + "…" : t; };
+  const by = r => [r.pet, r.kind].filter(Boolean).join("・");
+  if (one) {
+    const r = list[Math.floor(Math.random() * list.length)];
+    el.innerHTML = `<div class="rv-one">「${esc(cut(r.text))}」<span>— ${esc(by(r))}的家長</span></div>`;
+  } else {
+    el.innerHTML = `<div class="rv-head"><h2 class="section-title">客人怎麼說</h2></div>
+      <div class="rv-row">${list.map(r => `<figure class="rv"><blockquote>「${esc(cut(r.text))}」</blockquote><figcaption>${esc(by(r))}的家長</figcaption></figure>`).join("")}</div>`;
+  }
+  el.classList.remove("hidden");
 }

@@ -80,6 +80,7 @@
       <button class="tab" data-tab="arts" type="button">🎨 似顏繪<span class="tab-cnt hidden" id="artCnt"></span></button>
       <button class="tab" data-tab="line" type="button">💬 LINE<span class="tab-cnt hidden" id="lineCnt"></span></button>
       <button class="tab" data-tab="slots" type="button">⏰ 時段</button>
+      <button class="tab" data-tab="fb" type="button">💌 回饋<span class="tab-cnt alert hidden" id="fbCnt"></span></button>
       <button class="tab" data-tab="stats" type="button">📊 統計</button>
     </nav>
 
@@ -89,6 +90,7 @@
         <p class="muted small">客人在網站送出的預約。點開確認時間、填金額後，把狀態改成「已預約」。</p>
         <div id="pendingList"></div>
       </div>
+      <div id="careBox"></div>
       <div class="panel">
         <div class="sec-head"><h3 id="dayTitle"></h3><button class="btn small primary" id="dayAdd" type="button">＋ 這天新增</button></div>
         <div id="dayList"></div>
@@ -176,6 +178,26 @@
       </div>
     </section>
 
+    <section class="tab-page hidden" id="tab-fb">
+      <div class="panel warn-box hidden" id="fbRules">
+        <b>⚠️ 還差一步：Firebase 規則要更新</b>
+        <p class="small">回饋、放上網站、陪跑班候補都要先更新規則才能用。照 Claude 給你的步驟，把新的規則貼到 Firebase 主控台就好。</p>
+      </div>
+      <div class="panel">
+        <div class="sec-head"><h3>💌 客人回饋</h3><span class="muted" id="fbTotal"></span></div>
+        <p class="muted small">客人填的回饋會出現在這裡。客人同意公開的，按「放上網站」就會出現在首頁和預約頁（最多顯示 3 則）。以前 LINE 裡的回饋，可以按「＋ 自己加一則」貼進來。</p>
+        <div class="row-btns"><button class="btn small primary" type="button" id="fbAdd">＋ 自己加一則</button><button class="btn small" type="button" id="fbCopyForm">複製回饋表連結</button></div>
+        <div id="fbList"></div>
+      </div>
+      <div class="panel">
+        <div class="sec-head"><h3>📝 陪跑班候補</h3><span class="muted" id="wlTotal"></span></div>
+        <p class="muted small">在 waitlist.html 登記的人。下面的標籤是大家最想改善的問題，人數多的放在前面。</p>
+        <div class="row-btns"><button class="btn small" type="button" id="wlCopy">複製候補登記連結</button></div>
+        <div id="wlStat" style="margin:8px 0"></div>
+        <div id="wlList"></div>
+      </div>
+    </section>
+
     <section class="tab-page hidden" id="tab-stats">
       <div class="panel">
         <div class="sec-head"><h3>結算統計</h3>
@@ -225,6 +247,7 @@
         </div>
         <small class="hint" id="paidAtOut"></small>
         <div class="readout hidden" id="payInfo"></div>
+        <button type="button" class="btn small hidden" id="fbLinkBtn" style="margin-top:6px">💌 複製這位客人的回饋表連結</button>
         <div class="readout hidden" id="agreeInfo" style="white-space:pre-wrap"></div>
       </fieldset>
 

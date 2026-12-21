@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f8f1f4">
+<meta name="robots" content="noindex">
+<title>Yura｜溝通後回饋</title>
+<link rel="stylesheet" href="assets/style.css?v=20261221b">
+</head>
+<body>
+<main class="wrap">
+  <section class="card" id="box">
+    <div class="kicker">溝通後回饋</div>
+    <h1 class="section-title">謝謝你和毛孩 🧡</h1>
+    <p>花一分鐘告訴我這次溝通的感覺，可以幫我做得更好。</p>
+    <div class="form-grid">
+      <div class="field full"><label for="pet">毛孩名字<span class="req">*</span></label><input type="text" id="pet" maxlength="60" placeholder="例如：豆豆"></div>
+      <div class="field full"><div class="lbl">整體滿意度<span class="req">*</span></div><div class="stars" id="stars"></div></div>
+      <div class="field full"><div class="lbl">溝通之後，有沒有什麼改變？<span class="req">*</span></div>
+        <div class="choices inline" id="change"></div></div>
+      <div class="field full"><label for="text">想對 Yura 說的話<span class="req">*</span></label>
+        <textarea id="text" maxlength="2000" placeholder="例如：溝通完我比較懂牠了，牠這幾天也比較少亂尿…"></textarea></div>
+      <div class="field full"><div class="lbl">可以把你的話放在 Yura 的網站或 IG 嗎？<span class="req">*</span></div>
+        <div class="choices" id="share"></div>
+        <div class="hint">只會寫毛孩的名字，不會寫你的名字或聯絡方式。</div></div>
+    </div>
+    <div class="wiz-nav"><button class="btn primary big" type="button" id="send">送出回饋</button></div>
+  </section>
+  <section class="card hidden" id="done">
+    <h1 class="section-title">收到了，謝謝你 🧡</h1>
+    <p>你的每一句話我都會好好看。之後毛孩有什麼狀況，都歡迎回來找我。</p>
+    <div class="row-btns"><a class="btn" href="index.html">回到首頁</a></div>
+  </section>
+</main>
+<script type="module">
+import { chrome, esc, toast } from "./assets/js/common.js?v=20261221b";
+import { submitFeedback } from "./assets/js/db.js?v=20261221b";
+chrome("", { cta: false });
+const $ = s => document.querySelector(s);
+const q = new URLSearchParams(location.search);
+const KINDS = { b: "行為溝通", d: "離世溝通", s: "找寵", g: "寵物溝通" };
+const kind = KINDS[q.get("k")] || "寵物溝通";
+const CHANGES = kind === "離世溝通" ? ["心裡比較放下了", "好一點了", "還在消化", "說不上來"]
+  : kind === "找寵" ? ["找到了", "有幫助，還在找", "還沒有消息", "說不上來"]
+  : ["有明顯改善", "有一點改善", "還沒有改變", "說不上來"];
+const SHARES = ["可以（只寫毛孩名字）", "不要公開，只給 Yura 看"];
+let stars = 0, change = "", share = "";
+$("#pet").value = (q.get("p") || "").slice(0, 60);
+const drawStars = () => { $("#stars").innerHTML = [1, 2, 3, 4, 5].map(n => `<button type="button" class="${n <= stars ? "on" : ""}" data-n="${n}" aria-label="${n} 顆星">★</button>`).join("");
+  $("#stars").querySelectorAll("button").forEach(b => b.onclick = () => { stars = +b.dataset.n; drawStars(); }); };
+const radios = (id, list, set) => { $(id).innerHTML = list.map(o => `<label class="choice"><input type="radio" name="${id.slice(1)}" value="${esc(o)}"><span class="c-main"><span class="c-t" style="font-weight:400;font-size:15px">${esc(o)}</span></span></label>`).join("");
+  $(id).querySelectorAll("input").forEach(i => i.onchange = () => set(i.value)); };
+drawStars(); radios("#change", CHANGES, v => change = v); radios("#share", SHARES, v => share = v);
+$("#send").onclick = async () => {
+  const pet = $("#pet").value.trim(), text = $("#text").value.trim();
+  if (!pet) return toast("請填寫毛孩名字");
+  if (!stars) return toast("請點星星選滿意度");
+  if (!change) return toast("請選一個「有沒有什麼改變」");
+  if (!text) return toast("請寫幾句想對 Yura 說的話");
+  if (!share) return toast("請選可不可以公開");
+  const b = $("#send"); b.disabled = true; b.innerHTML = '<span class="spinner"></span> 送出中…';
+  try {
+    await submitFeedback({ bookingId: (q.get("b") || "").slice(0, 40), pet, kind, stars, change, text, share: share.startsWith("可以") ? "yes" : "no" });
+    $("#box").classList.add("hidden"); $("#done").classList.remove("hidden"); scrollTo(0, 0);
+  } catch (e) {
+    console.error(e); b.disabled = false; b.textContent = "送出回饋";
+    toast("送出失敗，請稍後再試，或直接在 LINE 告訴我 🙏");
+  }
+};
+</script>
+</body>
+</html>

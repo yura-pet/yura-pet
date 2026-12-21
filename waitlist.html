@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f8f1f4">
+<title>Yura｜毛孩行為改善陪跑班・候補登記</title>
+<link rel="stylesheet" href="assets/style.css?v=20261221b">
+</head>
+<body>
+<main class="wrap">
+  <section class="card" id="box">
+    <div class="kicker">候補登記</div>
+    <h1 class="section-title">毛孩行為改善陪跑班</h1>
+    <p>用寵物溝通找到毛孩行為背後的原因，再陪你一起調整到改善。開班時間確定後，會優先通知候補的你。</p>
+    <div class="note">先登記不用付費，也不代表一定要報名。</div>
+    <div class="form-grid">
+      <div class="field"><label for="name">怎麼稱呼你<span class="req">*</span></label><input type="text" id="name" maxlength="50" autocomplete="nickname"></div>
+      <div class="field"><label for="contact">LINE ID 或 Email<span class="req">*</span></label><input type="text" id="contact" maxlength="100" placeholder="開班時用這個通知你"></div>
+      <div class="field full"><label for="pet">毛孩（種類、幾隻）</label><input type="text" id="pet" maxlength="50" placeholder="例如：貓 2 隻"></div>
+      <div class="field full"><div class="lbl">最想改善的問題（可複選）<span class="req">*</span></div><div class="choices inline" id="issues"></div></div>
+      <div class="field full"><label for="more">想多說一點的話（選填）</label><textarea id="more" maxlength="1000" placeholder="例如：兩隻貓一見面就打，已經持續半年"></textarea></div>
+    </div>
+    <div class="wiz-nav"><button class="btn primary big" type="button" id="send">登記候補</button></div>
+  </section>
+  <section class="card hidden" id="done">
+    <h1 class="section-title">登記好了 🧡</h1>
+    <p>開班時間確定後，我會用你留的聯絡方式通知你。在那之前，毛孩有急著要處理的狀況，也可以先預約一般溝通。</p>
+    <div class="row-btns"><a class="btn primary" href="book.html?service=general">預約一般溝通</a><a class="btn" href="index.html">回到首頁</a></div>
+  </section>
+</main>
+<script type="module">
+import { chrome, esc, toast } from "./assets/js/common.js?v=20261221b";
+import { submitWaitlist } from "./assets/js/db.js?v=20261221b";
+chrome("");
+const $ = s => document.querySelector(s);
+const ISSUES = ["多寵打架、相處不好", "亂尿尿、亂大便", "一直叫", "不吃飯、挑食", "咬人、抓人", "怕生、躲起來", "其他"];
+$("#issues").innerHTML = ISSUES.map(o => `<label class="choice"><input type="checkbox" value="${esc(o)}"><span class="c-main"><span class="c-t" style="font-weight:400;font-size:15px">${esc(o)}</span></span></label>`).join("");
+$("#send").onclick = async () => {
+  const name = $("#name").value.trim(), contact = $("#contact").value.trim();
+  const issues = [...document.querySelectorAll("#issues input:checked")].map(i => i.value).join("、");
+  if (!name) return toast("請填寫怎麼稱呼你");
+  if (!contact) return toast("請留 LINE ID 或 Email，開班時才找得到你");
+  if (!issues) return toast("請至少選一個想改善的問題");
+  const b = $("#send"); b.disabled = true; b.innerHTML = '<span class="spinner"></span> 送出中…';
+  try {
+    await submitWaitlist({ name, contact, pet: $("#pet").value, issues, more: $("#more").value });
+    $("#box").classList.add("hidden"); $("#done").classList.remove("hidden"); scrollTo(0, 0);
+  } catch (e) {
+    console.error(e); b.disabled = false; b.textContent = "登記候補";
+    toast("送出失敗，請稍後再試，或直接在 LINE 告訴我 🙏");
+  }
+};
+</script>
+</body>
+</html>

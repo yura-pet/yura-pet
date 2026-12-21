@@ -1,6 +1,6 @@
-import { chrome, esc, toast, copyText, lineHref, lineMessageHref } from "./common.js?v=20261221a";
-import { SERVICES, SERVICE_ORDER, money } from "./services.js?v=20261221a";
-import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel } from "./db.js?v=20261221a";
+import { chrome, esc, toast, copyText, lineHref, lineMessageHref, showReviews } from "./common.js?v=20261221b";
+import { SERVICES, SERVICE_ORDER, money } from "./services.js?v=20261221b";
+import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel, getFrom } from "./db.js?v=20261221b";
 
 chrome("book", { cta: false });
 
@@ -83,6 +83,7 @@ function stepService() {
   }
   stage.innerHTML = `
     <a class="who-strip" href="about.html"><img src="images/yura-avatar.jpg" alt="Yura"><div><b>會畫畫的寵物溝通師 Yura</b><span>理解毛孩，放下煩惱｜400+ 場溝通。認識我 →</span></div></a>
+    <div id="rvOne" class="hidden"></div>
     <p>依照毛孩目前的狀況選擇：</p>
     <div class="svc-grid">${SERVICE_ORDER.map(k => {
       const s = SERVICES[k];
@@ -94,6 +95,7 @@ function stepService() {
       </button>`;
     }).join("")}</div>
     <div class="note">毛孩在身邊 → 一般溝通；已離世 → 離世溝通；走失失聯 → 找寵服務。不確定的話也可以先到 LINE 詢問。</div>`;
+  showReviews($("#rvOne"), { one: true });
   stage.querySelectorAll(".svc").forEach(b => b.onclick = () => {
     if (state.service !== b.dataset.k) {
       Object.assign(state, { service: b.dataset.k, plan: "", method: "", addons: new Set(), agreed: [], picks: [], noFit: false });
@@ -181,8 +183,11 @@ function planGroups(s) {
     <div class="choices">${combo.map(planChoice).join("")}</div></div>`;
 }
 
+const isSocial = h => h === "Instagram" || h === "Threads";
 const heardText = () => state.customer.heard === "朋友介紹" && (state.customer.ref || "").trim()
-  ? `朋友介紹｜${state.customer.ref.trim().slice(0, 40)}` : (state.customer.heard || "");
+  ? `朋友介紹｜${state.customer.ref.trim().slice(0, 40)}`
+  : isSocial(state.customer.heard) && (state.customer.video || "").trim()
+  ? `${state.customer.heard}｜${state.customer.video.trim().replace(/｜/g, " ").slice(0, 40)}` : (state.customer.heard || "");
 
 function stepDetails() {
   const s = svc();
@@ -204,6 +209,9 @@ function stepDetails() {
         <select id="c_heard"><option value="">請選擇</option><option ${state.customer.heard === "Instagram" ? "selected" : ""}>Instagram</option><option ${state.customer.heard === "Threads" ? "selected" : ""}>Threads</option><option ${state.customer.heard === "Luna 老師介紹" ? "selected" : ""}>Luna 老師介紹</option><option ${state.customer.heard === "朋友介紹" ? "selected" : ""}>朋友介紹</option></select></div>
       <div class="field full ${state.customer.heard === "朋友介紹" ? "" : "hidden"}" id="refBox"><label for="c_ref">介紹你來的朋友是誰？<span class="req">*</span></label>
         <input type="text" id="c_ref" value="${esc(state.customer.ref || "")}" placeholder="朋友的名字或 IG 帳號"></div>
+      <div class="field full ${isSocial(state.customer.heard) ? "" : "hidden"}" id="vidBox"><label for="c_vid">看到哪支影片？（選填）</label>
+        <input type="text" id="c_vid" list="vidList" value="${esc(state.customer.video || "")}" placeholder="記得的話寫一下，不記得可以留空">
+        <datalist id="vidList">${(settings.videoHints || []).map(v => `<option value="${esc(v)}">`).join("")}</datalist></div>
       <div class="field full"><label for="c_email">Email<span class="req">*</span></label><input type="email" id="c_email" value="${esc(state.customer.email || "")}" autocomplete="email" inputmode="email" placeholder="example@gmail.com">
         <div class="hint">萬一 LINE 聯絡不上，我還能用 Email 找到你。</div></div>
     </div>
@@ -247,7 +255,8 @@ function stepDetails() {
     if (r.checked && a && a.group) s.addons.filter(x => x.group === a.group && x.key !== a.key).forEach(x => {
       state.addons.delete(x.key); const el = stage.querySelector(`input[name=addon][value="${x.key}"]`); if (el) el.checked = false; });
     r.checked ? state.addons.add(r.value) : state.addons.delete(r.value); saveDraft(); drawFields(); drawSum(); });
-  $("#c_heard").onchange = e => { state.customer.heard = e.target.value; e.target.classList.remove("invalid"); $("#refBox").classList.toggle("hidden", e.target.value !== "朋友介紹"); saveDraft(); };
+  $("#c_heard").onchange = e => { state.customer.heard = e.target.value; e.target.classList.remove("invalid"); $("#refBox").classList.toggle("hidden", e.target.value !== "朋友介紹"); $("#vidBox").classList.toggle("hidden", !isSocial(e.target.value)); saveDraft(); };
+  $("#c_vid").oninput = e => { state.customer.video = e.target.value; saveDraft(); };
   $("#c_ref").oninput = e => { state.customer.ref = e.target.value; e.target.classList.remove("invalid"); saveDraft(); };
   $("#c_email").oninput = e => { state.customer.email = e.target.value; e.target.classList.remove("invalid"); saveDraft(); };
   drawFields(); drawSum();
@@ -420,6 +429,7 @@ async function submit() {
     slots: hasSlotStep() ? state.picks.map(id => slots.find(y => y.id === id)).filter(Boolean).map(x => ({ date: x.date, time: x.time })) : [],
     slotLabels: hasSlotStep() ? state.picks.map(id => slotLabel(slots.find(x => x.id === id))) : [],
     customTimes: hasSlotStep() && state.noFit ? state.customTimes.trim().slice(0, 1000) : "",
+    from: getFrom(),
     agreed: true,
     agreedItems: [...svc().mustKnow.filter((_, i) => state.agreed[i]), ...visibleFields().filter(f => f.type === "agree").flatMap(f => f.items), "我是毛孩的主要照顧者，也了解「完成全額付款，才算預約成功」。"],
     agreedAt: Date.now()

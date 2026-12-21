@@ -108,6 +108,7 @@ async function loadAll() {
   setSync("已同步 " + nowHM());
   cleanupTaken().catch(() => {});
   purgeTrash().catch(() => {});
+  loadExtra();
 }
 // 網站來的預約：自動找到或建立客人資料，把同一位客人的預約都連在一起
 async function linkWebBookings() {
@@ -264,6 +265,8 @@ function render() {
   renderDayCtl();
   if (tab === "slots") renderSlots();
   renderLineList();
+  renderCare();
+  if (tab === "fb") renderFeedback();
   $("#dl_customers").innerHTML = DB.customers.map(c => `<option value="${esc(c.name)}">`).join("");
 }
 
@@ -410,12 +413,14 @@ function renderStats() {
 
   const group = (title, keyFn, always = []) => {
     const g = {}; always.forEach(k => g[k] = { n: 0, amt: 0 });
-    list.forEach(b => { const k = keyFn(b) || "未填"; (g[k] ||= { n: 0, amt: 0 }); g[k].n++; g[k].amt += pay(b).total || 0; });
+    list.forEach(b => { const k0 = keyFn(b); if (k0 === null) return; const k = k0 || "未填"; (g[k] ||= { n: 0, amt: 0 }); g[k].n++; g[k].amt += pay(b).total || 0; });
     const arr = Object.entries(g).sort((a, b) => b[1].n - a[1].n);
     const max = Math.max(1, ...arr.map(x => x[1].n));
     return `<div class="bd"><h4>${title}</h4>${arr.length ? arr.map(([k, v]) => `<div class="bar"><span>${esc(k)}</span><span class="v">${v.n} 筆${v.n ? "・" + money(v.amt) : ""}</span><div class="tr"><div class="fill" style="width:${v.n / max * 100}%"></div></div></div>`).join("") : `<div class="muted small">沒有資料</div>`}</div>`;
   };
   $("#breakdowns").innerHTML = group("預約項目", b => b.service) + group("客人來源", b => (b.source || "").split("｜")[0], SOURCES) + group("溝通方式", b => b.method) + group("加時", b => b.ext ? `加時 ${b.ext} 分鐘` : "不加時") + group("溝通地點", b => b.channel)
+    + group("IG／Threads 客人看到哪支影片", b => /^(Instagram|Threads)/.test(b.source || "") ? ((b.source.split("｜")[1] || "").trim() || "沒寫") : null)
+    + group("從哪個連結進來", b => { const m = String(b.note || "").match(/進站連結：([^\n]+)/); return m ? m[1].trim() : null; })
     + (statRange !== "month" ? group("每月預約", b => b.date.slice(0, 7)) : "");
 }
 
@@ -535,6 +540,7 @@ function openBooking(b, preset = {}) {
   const ag = b && agreeOf(b);
   $("#agreeInfo").textContent = ag ? `☑ 客人已勾選同意須知（${ag.at}）\n` + ag.items.join("\n") : ""; $("#agreeInfo").classList.toggle("hidden", !ag);
   $("#payInfo").textContent = b ? payNote(b) : ""; $("#payInfo").classList.toggle("hidden", !(b && payOf(b)));
+  $("#fbLinkBtn").classList.toggle("hidden", !b); if (b) $("#fbLinkBtn").dataset.fblink = b.id;
   loadPhotos(b ? b.id : null);
   $("#bkDel").classList.toggle("hidden", !b);
   bkDlg.dataset.paidAt = x.paidAt || "";
@@ -1462,6 +1468,151 @@ function renderCases() {
 $("#cSearch").oninput = renderCases;
 $("#caseGuide").onclick = async () => toast(await copyPlain(PASTE_GUIDE) ? "已複製整理說明：貼給其他 AI，再附上 LINE 截圖或逐字稿 ✨" : "複製失敗");
 
+
+// ================= 💌 回饋・陪跑班候補（另外讀：Firebase 規則還沒更新也不影響其他功能）=================
+const SITE = "https://yura-pet.github.io/yura-pet/";
+let EX = { feedback: [], reviews: [], waitlist: [], denied: false, loaded: false };
+async function loadExtra() {
+  if (mode !== "cloud") return;
+  const { fs, db } = F; let denied = false;
+  const get = async k => { try { return (await fs.getDocs(fs.collection(db, k))).docs.map(d => ({ ...d.data(), id: d.id })); } catch (e) { if (e.code === "permission-denied") denied = true; return []; } };
+  const [feedback, reviews, waitlist] = await Promise.all(["feedback", "reviews", "waitlist"].map(get));
+  EX = { feedback, reviews, waitlist, denied, loaded: true };
+  const n = feedback.filter(f => !f.seen).length, c = $("#fbCnt");
+  if (c) { c.textContent = n; c.classList.toggle("hidden", !n); }
+  if (tab === "fb") renderFeedback();
+}
+const kindCode = b => /離世/.test(b.service || "") ? "d" : /找寵/.test(b.service || "") ? "s" : "g";
+const fbLink = b => `${SITE}feedback.html?b=${encodeURIComponent(b.id)}&p=${encodeURIComponent((b.pet || "").split(/[、,，]/)[0])}&k=${kindCode(b)}`;
+async function copyPlain2(t) { try { await navigator.clipboard.writeText(t); return true; } catch { const a = document.createElement("textarea"); a.value = t; document.body.append(a); a.select(); let ok = false; try { ok = document.execCommand("copy"); } catch {} a.remove(); return ok; } }
+const ago = ms => { const d = Math.floor((Date.now() - ms) / 86400e3); return d < 1 ? `${Math.max(1, Math.floor((Date.now() - ms) / 3600e3))} 小時前` : `${d} 天前`; };
+const daysBetween = (a, b) => Math.round((parseYmd(b) - parseYmd(a)) / 86400e3);
+// 超度、生辰資料（存在備註裡的這幾行）
+const SECRET_RE = /^(主人身分證字號|主人出生年月日、時間|主人聯絡電話)：.*$/gm;
+const hasSecret = b => /^(主人身分證字號|主人出生年月日、時間)：/m.test(b.note || "");
+
+function renderCare() {
+  const box = $("#careBox"); if (!box) return;
+  const t = todayStr();
+  // ⑤ 收款：客人說已匯款 → 一鍵收到；送出超過 24 小時還沒匯款 → 提醒或放出時段
+  const said = DB.bookings.filter(b => active(b) && payOf(b) && pay(b).st !== "paid").sort(byTime);
+  const late = DB.bookings.filter(b => b.web && ["pending", "booked"].includes(b.status) && !payOf(b) && !b.balancePaid && b.createdAt && Date.now() - b.createdAt > 24 * 3600e3 && b.date >= t).sort((a, b) => a.createdAt - b.createdAt);
+  // ⑥ 溝通完 7 到 21 天、還沒關心過
+  const care = DB.bookings.filter(b => ["booked", "done"].includes(b.status) && !b.followedAt && /^\d{4}-\d{2}-\d{2}$/.test(b.date || "") && b.date < t && daysBetween(b.date, t) >= 7 && daysBetween(b.date, t) <= 21 && !/^加購|聊天服務/.test(b.service || "")).sort(byTime);
+  // ⑧ 超度、生辰資料：溝通完 7 天以上可以清掉
+  const sec = DB.bookings.filter(b => hasSecret(b) && (b.status === "cancelled" || (b.date < t && daysBetween(b.date, t) >= 7)));
+  const who = b => `<b>${esc(b.pet)}｜${esc(custName(b))}</b>`;
+  const panel = (title, hint, rows) => rows ? `<div class="panel care"><div class="sec-head"><h3>${title}</h3></div><p class="muted small">${hint}</p>${rows}</div>` : "";
+  box.innerHTML =
+    panel("💰 客人說已匯款，等你對帳", "對到帳了就按「收到了」，會標成已付清；如果是待確認的預約，也會一起改成已預約。",
+      said.map(b => { const r = payOf(b); return `<div class="row"><div class="who">${who(b)}<div>${dLabel(b.date)} ${esc(b.time)}・匯款人 ${esc(r.payer)}・後五碼 <b>${esc(r.last5)}</b>・${money(r.amount)}</div></div>
+        <div class="amt"><button class="btn small paid" type="button" data-gotpay="${b.id}">收到了</button></div></div>`; }).join("")) +
+    panel("⏳ 送出超過 24 小時，還沒匯款", "可以複製提醒訊息貼到 LINE；客人不約了，就按「取消並放出時段」。",
+      late.map(b => `<div class="row"><div class="who">${who(b)}<div>${dLabel(b.date)} ${esc(b.time)}・${ago(b.createdAt)}送出</div></div>
+        <div class="amt"><button class="btn small" type="button" data-remindpay="${b.id}">複製提醒</button><br><button class="btn small" type="button" data-release="${b.id}">取消並放出時段</button></div></div>`).join("")) +
+    panel("💬 溝通完一週了，關心一下", "複製關心訊息貼到 LINE（裡面附回饋表連結）。傳了就按「關心過了」，這筆就不會再出現。",
+      care.map(b => `<div class="row"><div class="who">${who(b)}<div>${dLabel(b.date)} 溝通・${esc(b.service || "")}</div></div>
+        <div class="amt"><button class="btn small primary" type="button" data-care="${b.id}">複製訊息</button><br><button class="btn small" type="button" data-cared="${b.id}">關心過了</button></div></div>`).join("")) +
+    panel("🧹 可以清掉的超度・生辰資料", "這些預約的備註裡有主人的身分證字號、生辰或電話。超度或占卜都完成了，就可以按「清掉」，只會刪這幾行，其他內容不動。刪了就救不回來，按之前會再問你一次。",
+      sec.map(b => `<div class="row"><div class="who">${who(b)}<div>${dLabel(b.date)}・${esc(b.service || "")}</div></div>
+        <div class="amt"><button class="btn small" type="button" data-wipe="${b.id}">清掉</button></div></div>`).join(""));
+}
+
+async function gotPay(id) {
+  const b = DB.bookings.find(x => x.id === id), r = b && payOf(b); if (!b) return;
+  const nb = { ...b };
+  if (num(nb.total) === null) nb.total = num(r.amount);
+  if (!confirm(`「${nb.pet}」收到 ${money(nb.total)} 了嗎？\n會標成已付清${nb.status === "pending" ? "，狀態改成已預約" : ""}。`)) return;
+  nb.depositPaid = (num(nb.deposit) || 0) > 0; nb.balancePaid = true; nb.paidAt = todayStr();
+  if (nb.status === "pending") nb.status = "booked";
+  try { await put("bookings", nb); toast("已收款 ✔"); } catch {}
+}
+async function remindPay(id) {
+  const b = DB.bookings.find(x => x.id === id); if (!b) return;
+  const t = `${custName(b)}你好，我是 Yura 🐾\n${b.pet} ${dLabel(b.date)} ${b.time} 的溝通時段幫你保留著，完成付款後預約就成功了。\n如果時間不方便或改變主意，也直接跟我說就好，我再把時段開放給其他人 🙏`;
+  toast(await copyPlain2(t) ? "已複製提醒訊息，貼到 LINE 就可以了" : "複製失敗");
+}
+async function release(id) {
+  const b = DB.bookings.find(x => x.id === id); if (!b) return;
+  if (!confirm(`取消「${b.pet}」${dLabel(b.date)} ${b.time} 的預約，並把這個時段重新開放給其他客人？`)) return;
+  try { await put("bookings", { ...b, status: "cancelled" }); toast("已取消，時段重新開放了"); } catch {}
+}
+async function copyCare(id) {
+  const b = DB.bookings.find(x => x.id === id); if (!b) return;
+  const d = /離世/.test(b.service || "");
+  const t = d ? `${custName(b)}你好，我是 Yura 🕊️\n和${b.pet}溝通完一陣子了，想問問你最近還好嗎？\n如果方便，想請你花一分鐘告訴我這次溝通的感覺，幫助我做得更好：\n${fbLink(b)}`
+    : `${custName(b)}你好，我是 Yura 🐾\n和${b.pet}溝通完一週了，想問問牠最近還好嗎？有沒有什麼變化？\n如果方便，也想請你花一分鐘填一下回饋，幫助我做得更好：\n${fbLink(b)}`;
+  toast(await copyPlain2(t) ? "已複製關心訊息，貼到 LINE 就可以了" : "複製失敗");
+}
+async function cared(id) { const b = DB.bookings.find(x => x.id === id); if (b) try { await put("bookings", { ...b, followedAt: Date.now() }); toast("已記下 ✔"); } catch {} }
+async function wipe(id) {
+  const b = DB.bookings.find(x => x.id === id); if (!b) return;
+  const lines = (b.note || "").match(SECRET_RE) || [];
+  if (!confirm(`要清掉「${b.pet}」備註裡的這 ${lines.length} 行嗎？清掉就救不回來。\n\n${lines.map(l => l.split("：")[0]).join("\n")}`)) return;
+  const note = (b.note || "").replace(SECRET_RE, "").replace(/\n{3,}/g, "\n\n").trim() + `\n（身分證、生辰、電話已於 ${todayStr()} 清除）`;
+  try { await put("bookings", { ...b, note }); toast("清掉了 ✔"); } catch {}
+}
+
+// ---- 💌 回饋分頁 ----
+function renderFeedback() {
+  const box = $("#fbList"); if (!box) return;
+  $("#fbRules").classList.toggle("hidden", !EX.denied);
+  const onSite = new Set(EX.reviews.map(r => r.fromId));
+  const list = [...EX.feedback].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  $("#fbTotal").textContent = list.length ? `${list.length} 則・放上網站 ${EX.reviews.length} 則` : "";
+  box.innerHTML = list.length ? list.map(f => `<div class="row fb ${f.seen ? "" : "new"}"><div class="who">
+      <b>${esc(f.pet || "（沒寫名字）")}</b> <span class="tag">${esc(f.kind || "")}</span> <span class="stars-s">${"★".repeat(f.stars || 0)}</span>
+      <div>${esc(f.change || "")}・${f.createdAt ? dLabel(ymd(new Date(f.createdAt))) : ""}${f.manual ? "・自己加的" : ""}</div>
+      <div class="fb-text">${esc(f.text)}</div>
+      <div class="small ${f.share === "yes" ? "" : "muted"}">${f.share === "yes" ? "✅ 客人同意公開（只寫毛孩名字）" : "🔒 不公開，只給你看"}</div></div>
+    <div class="amt">${f.share === "yes" ? (onSite.has(f.id) ? `<button class="btn small" type="button" data-unsite="${f.id}">從網站拿下</button>` : `<button class="btn small primary" type="button" data-site="${f.id}">放上網站</button>`) : ""}
+      ${f.seen ? "" : `<br><button class="btn small" type="button" data-fbseen="${f.id}">看過了</button>`}</div></div>`).join("")
+    : `<div class="empty">還沒有回饋。溝通完一週，到「📅 預約」的「關心一下」複製訊息給客人，回饋就會出現在這裡。</div>`;
+  const w = [...EX.waitlist].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)), cnt = {};
+  w.forEach(x => String(x.issues || "").split("、").filter(Boolean).forEach(k => cnt[k] = (cnt[k] || 0) + 1));
+  $("#wlTotal").textContent = w.length ? `${w.length} 人` : "";
+  $("#wlStat").innerHTML = Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<span class="tag">${esc(k)} ${n}</span>`).join(" ");
+  $("#wlList").innerHTML = w.length ? w.map(x => `<div class="row"><div class="who"><b>${esc(x.name)}</b> <span class="tag">${esc(x.contact)}</span>
+      <div>${esc(x.pet || "")}${x.pet ? "・" : ""}${esc(x.issues || "")}</div>${x.more ? `<div class="fb-text">${esc(x.more)}</div>` : ""}</div>
+      <div class="amt small muted">${x.createdAt ? dLabel(ymd(new Date(x.createdAt))) : ""}</div></div>`).join("")
+    : `<div class="empty">還沒有人登記。把連結放到 IG 精選或限動，有人登記就會出現在這裡。</div>`;
+}
+async function exPut(kind, item) { await F.fs.setDoc(F.fs.doc(F.db, kind, item.id), clean(item)); }
+async function toSite(id) {
+  const f = EX.feedback.find(x => x.id === id); if (!f) return;
+  const text = prompt("放上網站的文字（可以刪短一點，70 字以內最好看）：", f.text);
+  if (text === null || !text.trim()) return;
+  const r = { id: "r_" + f.id, fromId: f.id, text: text.trim().slice(0, 300), pet: f.pet || "", kind: f.kind || "", order: 99, createdAt: Date.now() };
+  try { await exPut("reviews", r); EX.reviews.push(r); renderFeedback(); toast("放上網站了 ✨"); } catch (e) { toast("失敗：" + (e.code === "permission-denied" ? "要先更新 Firebase 規則" : e.message)); }
+}
+async function offSite(id) {
+  const r = EX.reviews.find(x => x.fromId === id); if (!r) return;
+  if (!confirm("把這則回饋從網站拿下來？（回饋本身還會留著）")) return;
+  try { await F.fs.deleteDoc(F.fs.doc(F.db, "reviews", r.id)); EX.reviews = EX.reviews.filter(x => x !== r); renderFeedback(); toast("已從網站拿下"); } catch (e) { toast("失敗：" + e.message); }
+}
+async function fbSeen(id) { const f = EX.feedback.find(x => x.id === id); if (!f) return; f.seen = true; try { await exPut("feedback", f); } catch {} loadExtra(); }
+$("#fbAdd").onclick = async () => {
+  const pet = prompt("毛孩名字："); if (!pet) return;
+  const text = prompt("客人說的話（從 LINE 複製過來）："); if (!text) return;
+  const kind = prompt("服務類型（寵物溝通／離世溝通／找寵）：", "寵物溝通") || "寵物溝通";
+  if (!confirm("這位客人同意把這段話放在網站上嗎？（只寫毛孩名字）\n按「確定」= 同意公開，按「取消」= 只存起來不公開")) {
+    const f = { id: uid(), pet: pet.trim(), kind, stars: 5, change: "", text: text.trim(), share: "no", manual: true, seen: true, createdAt: Date.now() };
+    try { await exPut("feedback", f); toast("已存起來（不公開）"); loadExtra(); } catch (e) { toast("失敗：" + e.message); } return;
+  }
+  const f = { id: uid(), pet: pet.trim(), kind, stars: 5, change: "", text: text.trim(), share: "yes", manual: true, seen: true, createdAt: Date.now() };
+  try { await exPut("feedback", f); EX.feedback.push(f); await toSite(f.id); } catch (e) { toast("失敗：" + (e.code === "permission-denied" ? "要先更新 Firebase 規則" : e.message)); }
+};
+$("#fbCopyForm").onclick = async () => toast(await copyPlain2(SITE + "feedback.html") ? "已複製回饋表連結" : "複製失敗");
+$("#wlCopy").onclick = async () => toast(await copyPlain2(SITE + "waitlist.html?from=陪跑班") ? "已複製候補登記連結" : "複製失敗");
+document.addEventListener("click", e => {
+  const g = e.target.closest("[data-gotpay],[data-remindpay],[data-release],[data-care],[data-cared],[data-wipe],[data-site],[data-unsite],[data-fbseen],[data-fblink]"); if (!g) return;
+  e.stopPropagation(); const d = g.dataset;
+  if (d.gotpay) gotPay(d.gotpay); else if (d.remindpay) remindPay(d.remindpay); else if (d.release) release(d.release);
+  else if (d.care) copyCare(d.care); else if (d.cared) cared(d.cared); else if (d.wipe) wipe(d.wipe);
+  else if (d.site) toSite(d.site); else if (d.unsite) offSite(d.unsite); else if (d.fbseen) fbSeen(d.fbseen);
+  else if (d.fblink) { const b = DB.bookings.find(x => x.id === d.fblink); if (b) copyPlain2(fbLink(b)).then(ok => toast(ok ? "已複製這位客人的回饋表連結" : "複製失敗")); }
+}, true);
+
 // ================= 事件 =================
 document.addEventListener("click", e => {
   const rc = e.target.closest("[data-rec]"); if (rc) { e.stopPropagation(); return openRecord(rc.dataset.rec); }
@@ -1494,7 +1645,7 @@ $("#goToday").onclick = () => { const d = new Date(); view = new Date(d.getFullY
 function switchTab(t) {
   tab = t;
   document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x.dataset.tab === t));
-  ["day", "customers", "cases", "arts", "line", "slots", "stats"].forEach(k => $("#tab-" + k).classList.toggle("hidden", k !== t));
+  ["day", "customers", "cases", "arts", "line", "slots", "stats", "fb"].forEach(k => $("#tab-" + k).classList.toggle("hidden", k !== t));
   if (t === "stats") fillStatMonth();
   render();
 }

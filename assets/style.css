@@ -300,3 +300,14 @@ a.plan-row:hover{background:rgba(255,240,231,.7)}
 .c-info .ci-t{display:block;font-weight:700;color:var(--ink,#314863);margin-top:6px}
 .c-info ul{margin:2px 0 0;padding-left:1.2em}
 .c-info li{margin:1px 0}
+
+/* 客人回饋（精簡版） */
+.rv-row{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 6px;margin-top:6px}
+.rv{flex:0 0 min(78%,280px);scroll-snap-align:start;margin:0;padding:14px 16px;border-radius:18px;background:rgba(255,255,255,.75);border:1px solid rgba(215,154,130,.24)}
+.rv blockquote{margin:0;color:var(--ink-deep);font-size:15px;line-height:1.7}
+.rv figcaption{margin-top:6px;color:var(--muted);font-size:13px}
+.rv-one{margin:-4px 0 14px;padding:10px 14px;border-left:3px solid rgba(215,154,130,.55);color:var(--ink-deep);font-size:14px;line-height:1.7}
+.rv-one span{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.stars{display:flex;gap:6px;margin:6px 0}
+.stars button{font-size:28px;line-height:1;background:none;border:0;cursor:pointer;color:#d9c7c0;padding:2px}
+.stars button.on{color:#e0a458}

@@ -41,3 +41,12 @@
 - **🔔 待確認的網站預約**：點開 → 確認時間、填金額 → 狀態改「已預約」
   客人取消就改「已取消」，那個時段會自動重新開放
 - 手機加到主畫面：Safari「分享 → 加入主畫面」／Chrome「⋮ → 加到主畫面」
+
+## 四、客人回饋、陪跑班候補（2026/12/21 新增）
+
+- 回饋表：https://yura-pet.github.io/yura-pet/feedback.html （後台「📅 預約 → 💬 關心一下」會自動附上每位客人自己的連結）
+- 陪跑班候補登記：https://yura-pet.github.io/yura-pet/waitlist.html
+- 後台「💌 回饋」分頁：看回饋、按「放上網站」，首頁和預約頁就會顯示（最多 3 則）
+- 這三個功能要先把新的 [`firestore.rules`](firestore.rules) 貼到 Firebase 主控台（記得把 `yura@example.com` 換成你的後台 Email）
+- 寄信給客人（確認信＋前一天提醒）：把 `line-bridge/` 的新版程式貼到 Apps Script，先執行 `mailPreview` 看範例信，OK 再執行 `mailOn`
+- IG 連結可以加上來源，例如 `book.html?from=精選`、`book.html?from=bio`，後台統計會分開算
