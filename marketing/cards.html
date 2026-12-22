@@ -172,6 +172,7 @@ const q = new URLSearchParams(location.search);
 if (q.get("only")) {
   document.querySelectorAll(".poster").forEach(p => { if (p.id !== q.get("only")) p.style.display = "none"; });
   document.body.style.background = "#fff";
+  document.documentElement.style.overflow = "hidden";
   document.body.style.transform = `translateY(-${+q.get("y") || 0}px)`;
 }
 </script>
