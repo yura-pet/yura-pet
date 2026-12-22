@@ -320,3 +320,9 @@ a.plan-row:hover{background:rgba(255,240,231,.7)}
 .rv-label{font-size:14px;color:var(--muted);margin:-2px 0 2px}
 #rvOne{margin-bottom:12px}
 .rv-row{scrollbar-width:none}.rv-row::-webkit-scrollbar{display:none}
+
+/* 方案卡：時間另起一行；方案名稱只在「＋」換行 */
+.choice .c-m.pm{display:block}
+#plans .choice .c-t{word-break:keep-all;overflow-wrap:anywhere}
+#plans .choice{align-items:flex-start}
+#plans .choice input{margin-top:4px}

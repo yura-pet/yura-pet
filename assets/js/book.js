@@ -1,6 +1,6 @@
-import { chrome, esc, toast, copyText, lineHref, lineMessageHref, showReviews } from "./common.js?v=20261222f";
-import { SERVICES, SERVICE_ORDER, money } from "./services.js?v=20261222f";
-import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel, getFrom } from "./db.js?v=20261222f";
+import { chrome, esc, toast, copyText, lineHref, lineMessageHref, showReviews } from "./common.js?v=20261222g";
+import { SERVICES, SERVICE_ORDER, money } from "./services.js?v=20261222g";
+import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel, getFrom } from "./db.js?v=20261222g";
 
 chrome("book", { cta: false });
 
@@ -168,9 +168,10 @@ function fieldHtml(f) {
   return `<div class="field ${full}"><label for="${id}">${esc(f.label)}${req}</label>${img}${input}${f.hint ? `<div class="hint">${esc(f.hint)}</div>` : ""}</div>`;
 }
 
+const infoList = info => info ? `<span class="c-info">${info.map(([t, items]) => `<span class="ci-t">${esc(t)}</span><ul>${items.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`).join("")}</span>` : "";
 function planChoice(p) {
   return `<label class="choice ${p.bundle ? "bundle" : ""}"><input type="radio" name="plan" value="${p.key}" ${state.plan === p.key ? "checked" : ""}>
-    <span class="c-main"><span class="c-t">${esc(p.label)}</span><span class="c-m">　${esc(p.meta || "")}</span>${p.desc ? `<span class="c-d">${esc(p.desc)}</span>` : ""}${p.includes ? `<span class="c-inc"><span class="c-inc-t">包含</span>${p.includes.map(i => `<span>✓ ${esc(i)}</span>`).join("")}</span>` : ""}</span>
+    <span class="c-main"><span class="c-t">${esc(p.label).replace(/＋/g, "<wbr>＋")}</span>${p.meta ? `<span class="c-m pm">${esc(p.meta)}</span>` : ""}${p.desc ? `<span class="c-d">${esc(p.desc)}</span>` : ""}${infoList(p.info)}${p.includes ? `<span class="c-inc"><span class="c-inc-t">包含</span>${p.includes.map(i => `<span>✓ ${esc(i)}</span>`).join("")}</span>` : ""}</span>
     <span class="c-p">${p.orig ? `<s class="orig">${money(p.orig)}</s>` : ""}${money(p.price)}${p.orig ? `<span class="save">省 ${money(p.orig - p.price)}</span>` : ""}</span></label>`;
 }
 function planGroups(s) {

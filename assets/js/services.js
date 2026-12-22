@@ -14,7 +14,7 @@ function withBundles(plans, skip = []) {
   plans.filter(p => !skip.includes(p.key)).forEach(p => out.push({
     key: p.key + "-art", label: p.label + "＋似顏繪", meta: (p.meta ? p.meta + "・" : "") + "手繪似顏繪含框含運",
     price: p.bundlePrice || p.price + BUNDLE_EXTRA, orig: p.price + ART_ALONE, bundle: true,
-    includes: [...(p.includes || []), "手繪似顏繪（含框含運）"]
+    includes: [...(p.includes || []), "手繪似顏繪（含框含運）"], info: p.info
   }));
   return out;
 }
@@ -141,8 +141,8 @@ export const SERVICES = {
     slot: "required",
     plans: withBundles([
       { key: "basic", label: "離世溝通", meta: "30 分鐘", price: 2200, includes: ["離世溝通 30 分鐘", "提供錄音或文字紀錄"] },
-      { key: "salvation", label: "離世溝通＋超度", meta: "溝通 30 分鐘＋動物超度", price: 7200,
-        desc: "離世溝通 2,200＋動物超度 5,000。超度要靠溝通先了解牠、再跟你解釋，所以一定跟溝通一起做。",
+      { key: "salvation", label: "離世溝通＋超度", meta: "30 分鐘＋動物超度", price: 7200,
+        desc: "超度要靠溝通先了解牠、再跟你解釋，所以一定跟溝通一起做。", info: ADD_CHAODU.info,
         includes: ["離世溝通 30 分鐘", "動物超度：一頁超度報告、超度之後的轉世方向（要真的送走了才有）、超度符或點燈（看當次安排）", "提供錄音或文字紀錄"] }
     ]),
     methods: ["照片＋視訊", "照片＋語音", "照片＋文字"],
@@ -206,8 +206,8 @@ export const SERVICES = {
       { key: "comm", label: "單溝通", meta: "20 分鐘・一次就結束", price: 1680,
         desc: "單溝通就是溝通一次、20 分鐘，時間到就結束，不論生死。",
         includes: ["溝通 1 次・20 分鐘：位置、周圍環境、身心狀態", "提供錄音或文字紀錄"] },
-      { key: "qimen", label: "單溝通＋奇門遁甲", meta: "溝通 20 分鐘＋找寵線索", price: 4680,
-        desc: "單溝通 1,680＋奇門遁甲占卦 3,000。",
+      { key: "qimen", label: "單溝通＋奇門遁甲", meta: "20 分鐘＋找寵線索", price: 4680,
+        desc: "道長起卦，我來解卦，再搭配溝通教你怎麼看、怎麼去找。", info: ADD_QIMEN.info,
         includes: ["溝通 1 次・20 分鐘：位置、周圍環境、身心狀態", "奇門遁甲找寵線索：方位、環境、怎麼找", "提供錄音或文字紀錄"] }
     ]),
     addons: [ADD_LIFE, ADD_FU, ...CHAT_ADDONS], // 奇門遁甲已經在方案「單溝通＋奇門遁甲」裡，不再放加購
