@@ -1,6 +1,6 @@
-import { chrome, esc, toast, copyText, lineHref, lineMessageHref, showReviews } from "./common.js?v=20261222a";
-import { SERVICES, SERVICE_ORDER, money } from "./services.js?v=20261222a";
-import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel, getFrom } from "./db.js?v=20261222a";
+import { chrome, esc, toast, copyText, lineHref, lineMessageHref, showReviews } from "./common.js?v=20261222b";
+import { SERVICES, SERVICE_ORDER, money } from "./services.js?v=20261222b";
+import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel, getFrom } from "./db.js?v=20261222b";
 
 chrome("book", { cta: false });
 
@@ -178,7 +178,7 @@ function planGroups(s) {
   const note = s.planNote ? `<div class="note" style="margin:4px 0 8px">${esc(s.planNote)}</div>` : "";
   if (!combo.length) return note + `<div class="choices">${solo.map(planChoice).join("")}</div>`;
   return note + `<div class="plan-group"><div class="pg-title">只要溝通</div><div class="choices">${solo.map(planChoice).join("")}</div></div>
-    <div class="plan-group combo"><div class="pg-title">🎨 溝通＋似顏繪套組 <span class="pg-tag">比分開買便宜</span></div>
+    <div class="plan-group combo"><div class="pg-title">🎨 溝通＋似顏繪套組 <span class="pg-tag">✨ 比較優惠・比分開買省 NT$500</span></div>
     <div class="pg-desc">溝通完，把毛孩的樣子一起畫下來。手繪似顏繪，含畫框、含運費。</div>
     <div class="choices">${combo.map(planChoice).join("")}</div></div>`;
 }

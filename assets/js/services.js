@@ -199,8 +199,8 @@ export const SERVICES = {
     slot: "optional",
     planNote: "💡 大部分走失，直接加購「奇門遁甲占卦」就好，不用先做生死確認；遇到天災意外、或在車多人多的地方走失，才建議加購「生死轉世確認」先確認生死。",
     plans: withBundles([
-      { key: "comm", label: "找寵溝通（單次）", meta: "20 分鐘・只有 1 次", price: 1680,
-        desc: "單次溝通就是只有這一次、20 分鐘，不論生死。",
+      { key: "comm", label: "單溝通", meta: "20 分鐘・一次就結束", price: 1680,
+        desc: "單溝通就是溝通一次、20 分鐘，時間到就結束，不論生死。",
         includes: ["溝通 1 次・20 分鐘：位置、周圍環境、身心狀態", "提供錄音或文字紀錄"] }
     ]),
     addons: [ADD_QIMEN, ADD_LIFE, ADD_FU, ...CHAT_ADDONS],
