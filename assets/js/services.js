@@ -47,10 +47,6 @@ const HAS_SALV = st => !!(st.addons && st.addons.has("chaodu")); // 有加購超
 // 超度做完會拿到的東西
 const SALV_GETS = ["道長的返圖", "針對懺悔書，道長給的一段簡短溝通內容與狀況回報", "超度之後的轉世方向（要真的送走了才有）", "道長為毛孩進行點燈儀式"];
 
-// ---- 溝通一定含似顏繪（不單賣溝通、也不單賣似顏繪）----
-const ART_INC = "手繪似顏繪（含畫框・含運費）";
-const withArt = (key, label, meta, price, includes) => ({ key: key + "-art", label, meta: meta + "・含手繪似顏繪", price, includes: [...includes, ART_INC] });
-
 // ---- 加購：由老師、道長進行的項目（客人自己選）----
 const has = k => st => !!(st.addons && st.addons.has(k));
 const NEED_OWNER = st => ["chaodu", "life", "qimen"].some(k => has(k)(st)); // 占卦、超度都需要主人的資料
@@ -102,11 +98,11 @@ export const SERVICES = {
     short: "想了解毛孩的情緒、需求、想法，或某些行為背後的原因。",
     detailUrl: "guide-general.html",
     slot: "required",
-    plans: [
-      withArt("single", "單寵溝通（1 隻）", "20 分鐘", 2680, ["溝通 20 分鐘", "提供錄音或文字紀錄"]),
-      withArt("double", "多寵溝通（2 隻）", "共 30 分鐘", 3380, ["2 隻・共 30 分鐘", "提供錄音或文字紀錄"]),
-      withArt("triple", "三寵溝通（3 隻）", "共 40 分鐘", 4080, ["3 隻・共 40 分鐘", "提供錄音或文字紀錄"])
-    ],
+    plans: withBundles([
+      { key: "single", label: "單寵溝通（1 隻）", meta: "20 分鐘", price: 1680, includes: ["溝通 20 分鐘", "提供錄音或文字紀錄"] },
+      { key: "double", label: "多寵溝通（2 隻）", meta: "共 30 分鐘", price: 2380, includes: ["2 隻・共 30 分鐘", "提供錄音或文字紀錄"] },
+      { key: "triple", label: "三寵溝通（3 隻）", meta: "共 40 分鐘", price: 3080, includes: ["3 隻・共 40 分鐘", "提供錄音或文字紀錄"] }
+    ]),
     methods: ["視訊", "照片＋語音", "照片＋文字"],
     methodHint: "視訊與語音都會提供錄音紀錄；文字適合想慢慢閱讀、反覆查看的人。",
     addons: [
@@ -142,9 +138,9 @@ export const SERVICES = {
     short: "想把還放在心裡的話說完，理解、傳達，好好告別。",
     detailUrl: "guide-deceased.html",
     slot: "required",
-    plans: [
-      withArt("basic", "離世溝通", "30 分鐘", 3200, ["離世溝通 30 分鐘", "提供錄音或文字紀錄"])
-    ],
+    plans: withBundles([
+      { key: "basic", label: "離世溝通", meta: "30 分鐘", price: 2200, includes: ["離世溝通 30 分鐘", "提供錄音或文字紀錄"] }
+    ]),
     methods: ["照片＋視訊", "照片＋語音", "照片＋文字"],
     methodHint: "視訊與語音都會同步錄音並提供錄音紀錄。",
     addons: [
@@ -202,9 +198,11 @@ export const SERVICES = {
     detailUrl: "guide-search.html",
     slot: "optional",
     planNote: "💡 大部分走失，直接加購「奇門遁甲占卦」就好，不用先做生死確認；遇到天災意外、或在車多人多的地方走失，才建議加購「生死轉世確認」先確認生死。",
-    plans: [
-      withArt("comm", "找寵溝通", "不論生死", 2680, ["溝通 1 次：位置、周圍環境、身心狀態"])
-    ],
+    plans: withBundles([
+      { key: "comm", label: "找寵溝通（單次）", meta: "20 分鐘・只有 1 次", price: 1680,
+        desc: "單次溝通就是只有這一次、20 分鐘，不論生死。",
+        includes: ["溝通 1 次・20 分鐘：位置、周圍環境、身心狀態", "提供錄音或文字紀錄"] }
+    ]),
     addons: [ADD_QIMEN, ADD_LIFE, ADD_FU, ...CHAT_ADDONS],
     mustKnow: [
       "預約前，請一定要先看完下方的「找寵服務事前說明書」，看完才知道要不要加購奇門遁甲或生死轉世確認。",
@@ -289,7 +287,7 @@ export const SERVICES = {
 
 };
 
-export const SERVICE_ORDER = ["general", "deceased", "search"]; // 語音聊天只在溝通後加購，不單獨放 // 似顏繪不單獨賣，只在溝通方案裡加購（套組）
+export const SERVICE_ORDER = ["general", "deceased", "search"]; // 語音聊天只在溝通後加購，不單獨放 // 似顏繪不單獨賣：溝通可以單買，或選「溝通＋似顏繪套組」（比分開買省 500）
 
 export const STATUS = {
   new:       { label: "待確認",        tone: "new",   desc: "已收到你的預約，Yura 會盡快回覆可安排的時間。" },
