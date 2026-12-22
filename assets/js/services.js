@@ -42,7 +42,7 @@ const CHAT_ADDONS = [
 ];
 
 // 離世溝通裡有選超度的方案（只要超度、溝通＋超度、溝通＋超度＋似顏繪）
-const HAS_SALV = st => !!(st.addons && st.addons.has("chaodu")); // 有加購超度
+const HAS_SALV = st => /^salvation/.test(st.plan || ""); // 選了「離世溝通＋超度」
 
 // 超度做完會拿到的東西
 const SALV_GETS = ["道長的返圖", "針對懺悔書，道長給的一段簡短溝通內容與狀況回報", "超度之後的轉世方向（要真的送走了才有）", "道長為毛孩進行點燈儀式"];
@@ -50,25 +50,25 @@ const SALV_GETS = ["道長的返圖", "針對懺悔書，道長給的一段簡�
 // ---- 加購：由老師、道長進行的項目（客人自己選）----
 const has = k => st => !!(st.addons && st.addons.has(k));
 const PLAN_QIMEN = st => /^qimen/.test(st.plan || ""); // 找寵方案「單溝通＋奇門遁甲」
-const NEED_OWNER = st => PLAN_QIMEN(st) || ["chaodu", "life"].some(k => has(k)(st)); // 占卦、超度都需要主人的資料
+const NEED_OWNER = st => PLAN_QIMEN(st) || HAS_SALV(st) || has("life")(st); // 占卦、超度都需要主人的資料
 const ADD_CHAODU = { key: "chaodu", label: "🕯️ 動物超度", price: 5000, info: [
   ["適合", ["毛孩離世，想把牠好好送走"]],
   ["你會拿到", ["一頁超度報告", "超度之後的轉世方向（要真的送走了才有）", "超度符或點燈（看當次安排）"]],
   ["要準備", ["給牠的一封信（懺悔信、原諒信、感謝信都可以）", "貢品另外自費：溝通時會先問小動物需不需要元寶、蓮花等，問清楚再跟你說"]],
   ["完成時間", ["要等道長排日子，無法固定"]]] };
-const ADD_LIFE = { key: "life", label: "🔮 生死轉世確認", price: 666, info: [
+const ADD_LIFE = { key: "life", label: "🔮 生死與轉世確認", price: 666, info: [
   ["適合", ["走失或送養後沒消息，想知道牠還在不在", "新來的這隻，想知道是不是以前那隻回來了"]],
   ["做法二選一", ["奇門遁甲：想要道長多講一些、心裡需要安慰", "打聖杯：只想知道是或否"]],
   ["你會拿到", ["一頁確認報告"]]] };
 const ADD_QIMEN = { key: "qimen", label: "🧭 奇門遁甲占卦（找寵線索）", price: 3000, info: [
-  ["適合", ["毛孩走失，要把牠找回來", "大部分走失直接做這項就好，不用先做生死確認", "遇到天災意外、或在車多人多的地方走失，建議再加購「生死轉世確認」"]],
+  ["適合", ["毛孩走失，要把牠找回來", "大部分走失直接做這項就好，不用先做生死確認", "遇到天災意外、或在車多人多的地方走失，建議再加購「生死與轉世確認」"]],
   ["你會拿到", ["一份找寵線索：方位、環境、怎麼找", "線索在找到牠以前都能用"]]] };
 const ADD_FU = { key: "fu", label: "⚡ 陽五雷符", price: 1500, info: [
   ["適合", ["鎮宅", "護身", "求財", "求桃花"]],
   ["你會拿到", ["一張符，寄到你給的地址", "時效一年"]],
   ["完成時間", ["看道長排程，無法固定"]]] };
-const TEACHER_NOTE = "🪞 超度、生死轉世確認、奇門遁甲、陽五雷符由老師與道長進行，完成時間要等道長排日子，無法固定；全額付款後才會開始。";
-// 主人資料（加購超度、生死轉世確認、奇門遁甲時才需要）
+const TEACHER_NOTE = "🪞 超度、生死與轉世確認、奇門遁甲、陽五雷符由老師與道長進行，完成時間要等道長排日子，無法固定；全額付款後才會開始。";
+// 主人資料（加購超度、生死與轉世確認、奇門遁甲時才需要）
 const OWNER_FIELDS = [
   { key: "ownerNote", type: "note", showIf: NEED_OWNER,
     text: "🔮 為什麼需要主人的資料？占卦、超度都要先知道你是誰：在卦象裡，毛孩就像是你的家人，所以要用主人的姓名、出生年月日與時間來起卦。資料只會用在這次。" },
@@ -78,9 +78,9 @@ const OWNER_FIELDS = [
   { key: "ownerCity", label: "主人目前在哪個城市", type: "text", required: true, placeholder: "例：台中市", showIf: NEED_OWNER }
 ];
 const LIFE_FIELDS = [
-  { key: "lifeWhat", label: "生死轉世確認：想確認什麼", type: "select", required: true, showIf: has("life"),
+  { key: "lifeWhat", label: "生死與轉世確認：想確認什麼", type: "select", required: true, showIf: has("life"),
     options: ["生死：牠還在不在", "轉世：新來的這隻是不是以前那隻回來了"] },
-  { key: "lifeHow", label: "生死轉世確認：選哪種做法", type: "select", required: true, showIf: has("life"),
+  { key: "lifeHow", label: "生死與轉世確認：選哪種做法", type: "select", required: true, showIf: has("life"),
     options: ["奇門遁甲（想要道長多講一些、心裡需要安慰）", "打聖杯（只想知道是或否）"] }
 ];
 const FU_FIELDS = [
@@ -128,7 +128,7 @@ export const SERVICES = {
       ...OWNER_FIELDS, ...LIFE_FIELDS, ...FU_FIELDS
     ],
     prepare: ["毛孩正面清晰照片（送出後回 LINE 傳給我）"],
-    prepareIf: [[NEED_OWNER, ["毛孩正面清晰照片", "主人的自拍照（生死轉世確認需要）", "以上照片請在送出後傳到 LINE 給我"]]]
+    prepareIf: [[NEED_OWNER, ["毛孩正面清晰照片", "主人的自拍照（生死與轉世確認需要）", "以上照片請在送出後傳到 LINE 給我"]]]
   },
 
   deceased: {
@@ -140,12 +140,15 @@ export const SERVICES = {
     detailUrl: "guide-deceased.html",
     slot: "required",
     plans: withBundles([
-      { key: "basic", label: "離世溝通", meta: "30 分鐘", price: 2200, includes: ["離世溝通 30 分鐘", "提供錄音或文字紀錄"] }
+      { key: "basic", label: "離世溝通", meta: "30 分鐘", price: 2200, includes: ["離世溝通 30 分鐘", "提供錄音或文字紀錄"] },
+      { key: "salvation", label: "離世溝通＋超度", meta: "溝通 30 分鐘＋動物超度", price: 7200,
+        desc: "離世溝通 2,200＋動物超度 5,000。超度要靠溝通先了解牠、再跟你解釋，所以一定跟溝通一起做。",
+        includes: ["離世溝通 30 分鐘", "動物超度：一頁超度報告、超度之後的轉世方向（要真的送走了才有）、超度符或點燈（看當次安排）", "提供錄音或文字紀錄"] }
     ]),
     methods: ["照片＋視訊", "照片＋語音", "照片＋文字"],
     methodHint: "視訊與語音都會同步錄音並提供錄音紀錄。",
     addons: [
-      ADD_CHAODU, ADD_LIFE, ADD_FU,
+      ADD_LIFE, ADD_FU, // 超度只能跟溝通一起，放在方案「離世溝通＋超度」
       ...EXT_ADDONS,
       ...CHAT_ADDONS
     ],
@@ -198,7 +201,7 @@ export const SERVICES = {
     short: "毛孩走失、失聯，或想確認牠現在的狀態與方向。",
     detailUrl: "guide-search.html",
     slot: "optional",
-    planNote: "💡 大部分走失，直接選「單溝通＋奇門遁甲」就好，不用先做生死確認；遇到天災意外、或在車多人多的地方走失，才建議加購「生死轉世確認」先確認生死。",
+    planNote: "💡 大部分走失，直接選「單溝通＋奇門遁甲」就好，不用先做生死確認；遇到天災意外、或在車多人多的地方走失，才建議加購「生死與轉世確認」先確認生死。",
     plans: withBundles([
       { key: "comm", label: "單溝通", meta: "20 分鐘・一次就結束", price: 1680,
         desc: "單溝通就是溝通一次、20 分鐘，時間到就結束，不論生死。",
@@ -209,11 +212,11 @@ export const SERVICES = {
     ]),
     addons: [ADD_LIFE, ADD_FU, ...CHAT_ADDONS], // 奇門遁甲已經在方案「單溝通＋奇門遁甲」裡，不再放加購
     mustKnow: [
-      "預約前，請一定要先看完下方的「找寵服務事前說明書」，看完才知道要選哪個方案、要不要加購生死轉世確認。",
+      "預約前，請一定要先看完下方的「找寵服務事前說明書」，看完才知道要選哪個方案、要不要加購生死與轉世確認。",
       "找寵服務提供的是搜尋輔助資訊與方向，不保證一定尋回。",
       "毛孩會持續移動，溝通與卦象看到的是當下資訊，不是 GPS 精準定位。",
       "請一定要同步實際搜尋：外出尋找、張貼協尋、詢問附近住戶店家、調閱監視器。",
-      "奇門遁甲、生死轉世確認、陽五雷符都要配合道長時間，完成時間無法固定。",
+      "奇門遁甲、生死與轉世確認、陽五雷符都要配合道長時間，完成時間無法固定。",
       "全額付款後才會開始；服務開始後因已投入作業，不接受中途取消、不退款。"
     ],
     fields: [
@@ -231,7 +234,7 @@ export const SERVICES = {
       ...OWNER_FIELDS, ...LIFE_FIELDS, ...FU_FIELDS
     ],
     prepare: ["毛孩近期照片兩張（正面一張、全身一張）", "以上照片請在送出後傳到 LINE 給我"],
-    prepareIf: [[NEED_OWNER, ["毛孩近期照片兩張（正面一張、全身一張）", "主人的自拍照（奇門遁甲、生死轉世確認需要）", "以上照片請在送出後傳到 LINE 給我"]]]
+    prepareIf: [[NEED_OWNER, ["毛孩近期照片兩張（正面一張、全身一張）", "主人的自拍照（奇門遁甲、生死與轉世確認需要）", "以上照片請在送出後傳到 LINE 給我"]]]
   },
 
   illustration: {
