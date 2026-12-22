@@ -49,7 +49,8 @@ const SALV_GETS = ["道長的返圖", "針對懺悔書，道長給的一段簡�
 
 // ---- 加購：由老師、道長進行的項目（客人自己選）----
 const has = k => st => !!(st.addons && st.addons.has(k));
-const NEED_OWNER = st => ["chaodu", "life", "qimen"].some(k => has(k)(st)); // 占卦、超度都需要主人的資料
+const PLAN_QIMEN = st => /^qimen/.test(st.plan || ""); // 找寵方案「單溝通＋奇門遁甲」
+const NEED_OWNER = st => PLAN_QIMEN(st) || ["chaodu", "life", "qimen"].some(k => has(k)(st)); // 占卦、超度都需要主人的資料
 const ADD_CHAODU = { key: "chaodu", label: "🕯️ 動物超度", price: 5000, info: [
   ["適合", ["毛孩離世，想把牠好好送走"]],
   ["你會拿到", ["一頁超度報告", "超度之後的轉世方向（要真的送走了才有）", "超度符或點燈（看當次安排）"]],
@@ -59,7 +60,7 @@ const ADD_LIFE = { key: "life", label: "🔮 生死轉世確認", price: 666, in
   ["適合", ["走失或送養後沒消息，想知道牠還在不在", "新來的這隻，想知道是不是以前那隻回來了"]],
   ["做法二選一", ["奇門遁甲：想要道長多講一些、心裡需要安慰", "打聖杯：只想知道是或否"]],
   ["你會拿到", ["一頁確認報告"]]] };
-const ADD_QIMEN = { key: "qimen", label: "🧭 奇門遁甲占卦（找寵線索）", price: 2000, info: [
+const ADD_QIMEN = { key: "qimen", label: "🧭 奇門遁甲占卦（找寵線索）", price: 3000, info: [
   ["適合", ["毛孩走失，要把牠找回來", "大部分走失直接做這項就好，不用先做生死確認", "遇到天災意外、或在車多人多的地方走失，建議再加購「生死轉世確認」"]],
   ["你會拿到", ["一份找寵線索：方位、環境、怎麼找", "線索在找到牠以前都能用"]]] };
 const ADD_FU = { key: "fu", label: "⚡ 陽五雷符", price: 1500, info: [
@@ -197,13 +198,16 @@ export const SERVICES = {
     short: "毛孩走失、失聯，或想確認牠現在的狀態與方向。",
     detailUrl: "guide-search.html",
     slot: "optional",
-    planNote: "💡 大部分走失，直接加購「奇門遁甲占卦」就好，不用先做生死確認；遇到天災意外、或在車多人多的地方走失，才建議加購「生死轉世確認」先確認生死。",
+    planNote: "💡 大部分走失，直接選「單溝通＋奇門遁甲」就好，不用先做生死確認；遇到天災意外、或在車多人多的地方走失，才建議加購「生死轉世確認」先確認生死。",
     plans: withBundles([
       { key: "comm", label: "單溝通", meta: "20 分鐘・一次就結束", price: 1680,
         desc: "單溝通就是溝通一次、20 分鐘，時間到就結束，不論生死。",
-        includes: ["溝通 1 次・20 分鐘：位置、周圍環境、身心狀態", "提供錄音或文字紀錄"] }
+        includes: ["溝通 1 次・20 分鐘：位置、周圍環境、身心狀態", "提供錄音或文字紀錄"] },
+      { key: "qimen", label: "單溝通＋奇門遁甲", meta: "溝通 20 分鐘＋找寵線索", price: 4680,
+        desc: "單溝通 1,680＋奇門遁甲占卦 3,000。",
+        includes: ["溝通 1 次・20 分鐘：位置、周圍環境、身心狀態", "奇門遁甲找寵線索：方位、環境、怎麼找", "提供錄音或文字紀錄"] }
     ]),
-    addons: [ADD_QIMEN, ADD_LIFE, ADD_FU, ...CHAT_ADDONS],
+    addons: [{ ...ADD_QIMEN, showIf: st => !PLAN_QIMEN(st) }, ADD_LIFE, ADD_FU, ...CHAT_ADDONS],
     mustKnow: [
       "預約前，請一定要先看完下方的「找寵服務事前說明書」，看完才知道要不要加購奇門遁甲或生死轉世確認。",
       "找寵服務提供的是搜尋輔助資訊與方向，不保證一定尋回。",
