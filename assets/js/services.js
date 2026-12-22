@@ -12,9 +12,9 @@ function withBundles(plans, skip = []) {
   // 套組不重複顯示一般說明
 
   plans.filter(p => !skip.includes(p.key)).forEach(p => out.push({
-    key: p.key + "-art", label: p.label + "＋似顏繪", meta: (p.meta ? p.meta + "・" : "") + "手繪似顏繪含框含運",
+    key: p.key + "-art", label: p.label + "＋似顏繪", meta: p.meta, // 「含畫框、含運費」寫在套組標題下，不重複
     price: p.bundlePrice || p.price + BUNDLE_EXTRA, orig: p.price + ART_ALONE, bundle: true,
-    includes: [...(p.includes || []), "手繪似顏繪（含框含運）"], info: p.info
+    includes: p.includes, info: p.info
   }));
   return out;
 }
@@ -100,9 +100,9 @@ export const SERVICES = {
     detailUrl: "guide-general.html",
     slot: "required",
     plans: withBundles([
-      { key: "single", label: "單寵溝通（1 隻）", meta: "20 分鐘", price: 1680, includes: ["溝通 20 分鐘", "提供錄音或文字紀錄"] },
-      { key: "double", label: "多寵溝通（2 隻）", meta: "共 30 分鐘", price: 2380, includes: ["2 隻・共 30 分鐘", "提供錄音或文字紀錄"] },
-      { key: "triple", label: "三寵溝通（3 隻）", meta: "共 40 分鐘", price: 3080, includes: ["3 隻・共 40 分鐘", "提供錄音或文字紀錄"] }
+      { key: "single", label: "單寵溝通（1 隻）", meta: "20 分鐘", price: 1680, includes: ["提供錄音或文字紀錄"] },
+      { key: "double", label: "多寵溝通（2 隻）", meta: "共 30 分鐘", price: 2380, includes: ["提供錄音或文字紀錄"] },
+      { key: "triple", label: "三寵溝通（3 隻）", meta: "共 40 分鐘", price: 3080, includes: ["提供錄音或文字紀錄"] }
     ]),
     methods: ["視訊", "照片＋語音", "照片＋文字"],
     methodHint: "視訊與語音都會提供錄音紀錄；文字適合想慢慢閱讀、反覆查看的人。",
@@ -140,10 +140,10 @@ export const SERVICES = {
     detailUrl: "guide-deceased.html",
     slot: "required",
     plans: withBundles([
-      { key: "basic", label: "離世溝通", meta: "30 分鐘", price: 2200, includes: ["離世溝通 30 分鐘", "提供錄音或文字紀錄"] },
-      { key: "salvation", label: "離世溝通＋超度", meta: "30 分鐘＋動物超度", price: 7200,
-        desc: "超度要靠溝通先了解牠、再跟你解釋，所以一定跟溝通一起做。", info: ADD_CHAODU.info,
-        includes: ["離世溝通 30 分鐘", "動物超度：一頁超度報告、超度之後的轉世方向（要真的送走了才有）、超度符或點燈（看當次安排）", "提供錄音或文字紀錄"] }
+      { key: "basic", label: "離世溝通", meta: "30 分鐘", price: 2200, includes: ["提供錄音或文字紀錄"] },
+      { key: "salvation", label: "離世溝通＋超度", meta: "30 分鐘", price: 7200,
+        desc: "超度要先靠溝通了解牠，再跟你解釋。", info: ADD_CHAODU.info,
+        includes: ["提供錄音或文字紀錄"] }
     ]),
     methods: ["照片＋視訊", "照片＋語音", "照片＋文字"],
     methodHint: "視訊與語音都會同步錄音並提供錄音紀錄。",
@@ -204,11 +204,10 @@ export const SERVICES = {
     planNote: "💡 大部分走失，直接選「單溝通＋奇門遁甲」就好，不用先做生死確認；遇到天災意外、或在車多人多的地方走失，才建議加購「生死與轉世確認」先確認生死。",
     plans: withBundles([
       { key: "comm", label: "單溝通", meta: "20 分鐘・一次就結束", price: 1680,
-        desc: "單溝通就是溝通一次、20 分鐘，時間到就結束，不論生死。",
-        includes: ["溝通 1 次・20 分鐘：位置、周圍環境、身心狀態", "提供錄音或文字紀錄"] },
-      { key: "qimen", label: "單溝通＋奇門遁甲", meta: "20 分鐘＋找寵線索", price: 4680,
-        desc: "道長起卦，我來解卦，再搭配溝通教你怎麼看、怎麼去找。", info: ADD_QIMEN.info,
-        includes: ["溝通 1 次・20 分鐘：位置、周圍環境、身心狀態", "奇門遁甲找寵線索：方位、環境、怎麼找", "提供錄音或文字紀錄"] }
+        includes: ["感受牠的位置、周圍環境、身心狀態", "提供錄音或文字紀錄"] },
+      { key: "qimen", label: "單溝通＋奇門遁甲", meta: "20 分鐘・一次就結束", price: 4680,
+        desc: "道長起卦，我來解卦，教你怎麼看、怎麼去找。", info: ADD_QIMEN.info,
+        includes: ["感受牠的位置、周圍環境、身心狀態", "提供錄音或文字紀錄"] }
     ]),
     addons: [ADD_LIFE, ADD_FU, ...CHAT_ADDONS], // 奇門遁甲已經在方案「單溝通＋奇門遁甲」裡，不再放加購
     mustKnow: [
