@@ -50,7 +50,7 @@ const SALV_GETS = ["道長的返圖", "針對懺悔書，道長給的一段簡�
 // ---- 加購：由老師、道長進行的項目（客人自己選）----
 const has = k => st => !!(st.addons && st.addons.has(k));
 const PLAN_QIMEN = st => /^qimen/.test(st.plan || ""); // 找寵方案「單溝通＋奇門遁甲」
-const NEED_OWNER = st => PLAN_QIMEN(st) || ["chaodu", "life", "qimen"].some(k => has(k)(st)); // 占卦、超度都需要主人的資料
+const NEED_OWNER = st => PLAN_QIMEN(st) || ["chaodu", "life"].some(k => has(k)(st)); // 占卦、超度都需要主人的資料
 const ADD_CHAODU = { key: "chaodu", label: "🕯️ 動物超度", price: 5000, info: [
   ["適合", ["毛孩離世，想把牠好好送走"]],
   ["你會拿到", ["一頁超度報告", "超度之後的轉世方向（要真的送走了才有）", "超度符或點燈（看當次安排）"]],
@@ -207,9 +207,9 @@ export const SERVICES = {
         desc: "單溝通 1,680＋奇門遁甲占卦 3,000。",
         includes: ["溝通 1 次・20 分鐘：位置、周圍環境、身心狀態", "奇門遁甲找寵線索：方位、環境、怎麼找", "提供錄音或文字紀錄"] }
     ]),
-    addons: [{ ...ADD_QIMEN, showIf: st => !PLAN_QIMEN(st) }, ADD_LIFE, ADD_FU, ...CHAT_ADDONS],
+    addons: [ADD_LIFE, ADD_FU, ...CHAT_ADDONS], // 奇門遁甲已經在方案「單溝通＋奇門遁甲」裡，不再放加購
     mustKnow: [
-      "預約前，請一定要先看完下方的「找寵服務事前說明書」，看完才知道要不要加購奇門遁甲或生死轉世確認。",
+      "預約前，請一定要先看完下方的「找寵服務事前說明書」，看完才知道要選哪個方案、要不要加購生死轉世確認。",
       "找寵服務提供的是搜尋輔助資訊與方向，不保證一定尋回。",
       "毛孩會持續移動，溝通與卦象看到的是當下資訊，不是 GPS 精準定位。",
       "請一定要同步實際搜尋：外出尋找、張貼協尋、詢問附近住戶店家、調閱監視器。",
