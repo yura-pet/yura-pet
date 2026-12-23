@@ -1,6 +1,6 @@
-import { chrome, esc, toast, copyText, lineHref, lineMessageHref, showReviews } from "./common.js?v=20261223e";
-import { SERVICES, SERVICE_ORDER, money } from "./services.js?v=20261223e";
-import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel, getFrom } from "./db.js?v=20261223e";
+import { chrome, esc, toast, copyText, lineHref, lineMessageHref, showReviews } from "./common.js?v=20261223f";
+import { SERVICES, SERVICE_ORDER, money } from "./services.js?v=20261223f";
+import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel, getFrom } from "./db.js?v=20261223f";
 
 chrome("book", { cta: false });
 
@@ -416,7 +416,7 @@ async function submit() {
   sub.disabled = true; sub.innerHTML = '<span class="spinner"></span> 送出中…';
   const s = svc(), p = planObj();
   const data = {
-    service: s.key, serviceName: s.name, plan: p.key, planLabel: `${p.label}${p.meta ? "（" + p.meta + "）" : ""}`,
+    service: s.key, serviceName: s.name, plan: p.key, planLabel: `${p.fullLabel || p.label}${p.meta ? "（" + p.meta + "）" : ""}`,
     price: p.price, total: total(),
     addons: chosenAddons().map(a => ({ key: a.key, label: a.label, price: a.price })),
     method: state.method || "",
