@@ -417,8 +417,8 @@ function rebuild(){
     if(p.type){m.set(p.id,{...(p.data||{}),kind:p.type,id:p.id});continue}
     if(p.repeat){for(let d=r0;d<=r1;d=addDays(d,1))if(occurs(p,d)){const x=taskFrom(p);x.id=p.id+"@"+d;x.series=p.id;x.date=d;x.done=!!(p.doneDates||{})[d];x.rep=p.repeat==="range"?"連續幾天":p.repeat==="daily"?"每天":p.repeat==="weekly"?"每週"+(p.wd||[]).map(i=>WK[i]).join("、"):"每月";delete x.carriedFrom;m.set(x.id,x)}continue}
     const x=taskFrom(p);
-    // 沒做完、沒有固定時間的事：兩週內的會順延到今天（大日子不算；固定排程的事不順延，留在原本那天）
-    if(!x.done&&!x.time&&x.date&&x.date<t&&x.date>=late&&!x.big&&p.from!=="新固定排程"){x.carriedFrom=x.carriedFrom||x.date;x.date=t}
+    // 沒做完的事不再順延到今天，留在原本那天（12/24 妳說行事曆照排的走）
+    if(false&&!x.done&&!x.time&&x.date&&x.date<t&&x.date>=late&&!x.big){x.carriedFrom=x.carriedFrom||x.date;x.date=t}
     m.set(x.id,x);
   }
   // 預約和似顏繪是後台的資料，這裡打勾只記在工作管理頁，不會改到後台
@@ -800,6 +800,12 @@ document.addEventListener("click",e=>{
   if(a==="doImport")return doImport(g);
   if(a==="doFix")return doFix(g);
   if(a==="doSched")return doSched(g);
+  if(a==="restoreOld"||a==="hideBackup"){const bk=RAW.get("meta_backup_1224");if(!bk)return;
+    if(a==="hideBackup"){const n={...bk,data:{...bk.data,hidden:true},updatedAt:Date.now()};RAW.set(n.id,n);write(n.id,JSON.parse(JSON.stringify(n)));render(true);return}
+    const x=(bk.data.items||[]).find(i=>i.id===id);if(!x)return;const n={...x,updatedAt:Date.now()};
+    RAW.set(n.id,n);write(n.id,JSON.parse(JSON.stringify(n)));
+    const nb={...bk,data:{...bk.data,items:bk.data.items.filter(i=>i.id!==id)},updatedAt:Date.now()};RAW.set(nb.id,nb);write(nb.id,JSON.parse(JSON.stringify(nb)));
+    rebuild();render(true);toast("加回來了");return}
   if(a==="fixSat"){(async()=>{try{const b=F.fs.writeBatch(F.db);const ch=[...RAW.values()].filter(p=>!p.type&&p.title==="看人設＋營銷文案").map(p=>({...p,title:"想人設＋營銷文案素材，傳給 Claude",what:"想人設＋營銷文案素材，傳給 Claude",updatedAt:Date.now()}));ch.forEach(n=>b.set(F.fs.doc(F.db,"plans",n.id),JSON.parse(JSON.stringify(n))));await b.commit();ch.forEach(n=>RAW.set(n.id,n));rebuild();render(true);toast("週六早上改好了")}catch(e){console.error(e);toast("沒改成功，請再試一次")}})();return}
   if(a==="noSched"){const d={id:"meta_sched_1218",type:"meta",data:{skipped:true},updatedAt:Date.now()};RAW.set(d.id,d);write(d.id,d);render(true);return}
   if(a==="stR"){stR=stR===g.dataset.v?"":g.dataset.v;stK="";render(true);return}
@@ -1170,12 +1176,6 @@ const SCHED=[
  ["2026-12-23","","整理｜剪引流 2（咪嚕，今天發）",S_MEDIA],
  ["2026-12-23","","整理｜剪營銷 1（置頂，他心通，週四發）",S_MEDIA],
  ["2026-12-23","","今天做｜畫引流 14（八寶粥）",S_MEDIA],
- ["2026-12-24","","今天做｜畫八寶粥",S_MEDIA],
- ["2026-12-24","","今天做｜畫阿福",S_MEDIA],
- ["2026-12-24","","今天做｜想天使傳聲機推薦文案",S_MEDIA],
- ["2026-12-25","早上","整理｜早上貓舍",S_OTHER],
- ["2026-12-25","","今天做｜寫下週文案 3 篇",S_MEDIA],
- ["2026-12-25","","整理｜剪八寶粥（今天發）",S_MEDIA],
  ["2026-12-26","","去洋洋日拍拿婚紗相簿（自備袋子）",S_OTHER],
  ["2027-01-25","","對發票",S_OTHER],
  ["2027-03-25","","對發票",S_OTHER],
@@ -1187,9 +1187,9 @@ const SCHED=[
 /* 每週固定的排法（12/24 起，一直排下去，沒有結束日）：
    發片：一 引流、二 人設、三 引流、四 營銷、五 引流，晚上 7 點。人設單週畫、雙週口播。
    製作用固定單位，不跟哪天發綁死，可以一直往前多做：
-   日 畫 2 張＋錄 2 段旁白；一 寫文案 3 篇＋錄旁白；二、三、四 畫 2 張＋剪 2 支（三 隔週回土城）；五 貓舍＋寫文案 3 篇；六 休息。
+   日 畫 2 張＋剪 2 支；一 寫文案 3 篇＋錄音；二、三、四 畫 2 張＋剪 2 支（三 隔週回土城）；五 貓舍＋寫文案 3 篇＋錄音；六 休息。寫文案當天就錄音，畫畫的日子只搭剪片。
    一週做 6 支、發 5 支，多的 1 支當引流備用片。一天最多 3 件事。 */
-const GEN_START="2026-12-21",TPL_START="2026-12-27";
+const GEN_START="2026-12-21",TPL_START="2026-12-24";
 // 12/21 這週發的是有名字的那幾支（編號跟文案總表一樣）；之後的週只寫種類
 const POST_SPECIAL={"2026-12-21":["引流 1（置頂，Kumo）",1],"2026-12-22":["人設 1（置頂，小饞）",1],"2026-12-23":["引流 2（咪嚕）",1],"2026-12-24":["營銷 1（置頂，他心通）",1],"2026-12-25":["引流 14（八寶粥）",1]};
 const POST_EXTRA={"2027-01-10":"（備用片）"};
@@ -1198,13 +1198,15 @@ const monOf=d=>addDays(d,-((pd(d).getDay()+6)%7));
 const isKoubo=d=>Math.round((pd(monOf(d))-pd(GEN_START))/864e5/7)%2===1;
 // 特別的日子：拿掉某件事（-標題）或加一件事（[時間,標題,分類]）
 const OVR={
-  "2026-12-27":["-今天做｜錄 2 段旁白",["","整理｜剪阿福（週一發）",S_MEDIA],["","今天做｜想文案 3 篇",S_MEDIA]],
-  "2026-12-28":["-今天做｜錄人設口播","-今天做｜寫文案 3 篇",["","今天做｜錄口播（天使傳聲機推薦＋人設）","自媒體課程"],["","整理｜剪天使傳聲機推薦影片（週二發）","自媒體課程"]],
+  "2026-12-24":["-今天做｜畫 2 張","-整理｜剪 2 支",["","今天做｜畫八寶粥",S_MEDIA],["","今天做｜畫阿福",S_MEDIA],["","今天做｜想天使傳聲機推薦文案","自媒體課程"]],
+  "2026-12-25":[["","整理｜剪八寶粥（今天發）",S_MEDIA]],
+  "2026-12-27":["-整理｜剪 2 支",["","整理｜剪阿福（週一發）",S_MEDIA],["","今天做｜想文案 3 篇",S_MEDIA]],
+  "2026-12-28":["-今天做｜錄人設口播","-今天做｜寫文案 3 篇＋錄音",["","今天做｜錄口播（天使傳聲機推薦＋人設）","自媒體課程"],["","整理｜剪天使傳聲機推薦影片（週二發）","自媒體課程"],["","今天做｜錄音：1/4 引流、1/5 人設、1/6 引流",S_MEDIA]],
   "2026-12-29":[["","整理｜剪人設口播（週三發）",S_MEDIA]],
-  "2026-12-31":[["","改名稱、Bio、精選動態",S_MEDIA]],
+
   "2027-01-01":[["","「個案故事」精選上架",S_MEDIA]],
-  "2027-01-04":[["","開陪跑班候補登記",S_MEDIA]],
-  "2027-01-12":[["","回顧哪支私訊最多，看新增追蹤、收藏分享、私訊數",S_MEDIA]]
+  "2027-01-04":[["","開陪跑班候補登記",S_MEDIA],["","改名稱、Bio、精選動態",S_MEDIA]],
+  "2027-01-11":[["","回顧哪支私訊最多，看新增追蹤、收藏分享、私訊數",S_MEDIA]]
 };
 function postMap(to){
   const m={},TYPE={1:"引流",2:"人設",3:"引流",4:"營銷",5:"引流"};
@@ -1221,18 +1223,23 @@ function postMap(to){
   return m;
 }
 function genRows(to){
-  const P=postMap(to),rows=[];
+  const P=postMap(addDays(to,40)),rows=[];
+  const inRange=d=>d<=to;
   for(let d=GEN_START;d<=to;d=addDays(d,1)){const w=pd(d).getDay();
-    if(P[d])rows.push([d,"19:00","發片｜"+P[d].label,P[d].cat]);
+    if(P[d]&&inRange(d))rows.push([d,"19:00","發片｜"+P[d].label,P[d].cat]);
     if(d<TPL_START)continue;
     const W=[],add=(t,ti,c)=>W.push([d,t,ti,c||S_MEDIA]),kb=isKoubo(d);
-    if(w===0){add("","今天做｜畫 2 張");add("","今天做｜錄 2 段旁白")}
-    if(w===1){add("","今天做｜寫文案 3 篇");add("","今天做｜錄旁白");if(kb)add("","今天做｜錄人設口播")}
+    if(w===0){add("","今天做｜畫 2 張");add("","整理｜剪 2 支")}
+    if(w===1){add("","今天做｜寫文案 3 篇＋錄音");if(kb)add("","今天做｜錄人設口播")}
     if(w>=2&&w<=4){add("","今天做｜畫"+(kb&&w===2?" 1 張":" 2 張"));add("","整理｜剪 2 支");if(w===3&&isHome(d))add("","整理｜回土城",S_OTHER)}
-    if(w===5){add("早上","整理｜早上貓舍",S_OTHER);add("","今天做｜寫文案 3 篇")}
+    if(w===5){add("早上","整理｜早上貓舍",S_OTHER);add("","今天做｜寫文案 3 篇＋錄音")}
     let work=W;
     for(const o of OVR[d]||[]){if(typeof o==="string")work=work.filter(x=>x[2]!==o.slice(1));else work.push([d,...o])}
     rows.push(...work)}
+  // 每次「寫文案 3 篇」寫接下來依序要發的 3 支（12/30 以前的文案已經有了）
+  const Q=Object.keys(P).filter(d=>d>="2026-12-30"&&d!=="2026-12-29").sort();let qi=0;
+  const fmt=d=>+d.slice(5,7)+"/"+(+d.slice(8))+" "+P[d].label.replace(/（備用片）/,"備用");
+  for(const r of rows){if(/^今天做｜(寫|想)(下週)?文案 3 篇(＋錄音)?$/.test(r[2])){const pick=Q.slice(qi,qi+3);qi+=3;if(pick.length)r[2]=r[2]+"："+pick.map(fmt).join("、")}}
   return rows;
 }
 const genTo=()=>addDays(today(),70);
@@ -1250,7 +1257,7 @@ function schedPlan(rows){
   return {dels,adds};
 }
 const wdTxt=x=>x[4]==="daily"?"每天":x[4]==="weekly"?"每週"+x[5].map(i=>WK[i]).join("、"):mds(x[0]);
-const SCHED_V=38;
+const SCHED_V=40;
 let SCHED_KEEP=null;
 const isOldReels=p=>!p.type&&p.repeat&&/拍\s*reels/i.test(p.title||"")&&p.from!=="新固定排程";
 let autoBusy=false,autoDone=false;
@@ -1278,6 +1285,12 @@ async function autoSched(){
     const mt=RAW.get("meta_sched_1218"),first=!mt||(mt.data||{}).skipped;
     if(first){const {dels}=schedPlan();dels.forEach(([p,why])=>{if(p.repeat&&why!=="訪綱影片／發一支影片")put({...p,until:"2026-12-17",updatedAt:now});else del(p)});
       put({id:"meta_sched_1218",type:"meta",data:{deleted:dels.length,at:today(),auto:true},updatedAt:now})}
+    // 12/24 妳說：除了客人預約的溝通，原本行事曆上 12/24 以後的事都刪掉重排（刪掉的先備份在 meta_backup_1224，要加回來跟我說）
+    if(!RAW.has("meta_backup_1224")){const bak=[];
+      for(const p of [...RAW.values()]){if(p.type||p.from==="新固定排程"||p.kind==="big")continue;
+        if(p.repeat){if(!p.until||p.until>="2026-12-24"){bak.push(JSON.parse(JSON.stringify(p)));if(p.date>="2026-12-24")del(p);else put({...p,until:"2026-12-23",updatedAt:now})}}
+        else if(p.date>="2026-12-24"&&!p.done){bak.push(JSON.parse(JSON.stringify(p)));del(p)}}
+      put({id:"meta_backup_1224",type:"meta",data:{count:bak.length,items:bak,at:today()},updatedAt:now})}
     SCHED_KEEP=SCHED_KEEP||new Set(ROWS.map(x=>x[2]+"|"+(x[4]?x[4]:x[0])));
     // 舊版排程（v3/v4）跟新排法衝突的：12/19 以後的拿掉，以前的留著
     for(const p of [...RAW.values()]){if(p.type)continue;
@@ -1310,6 +1323,13 @@ function renderSched(){
     <div class="row" style="gap:10px;align-items:center"><b style="font-size:22px">${done} / 23</b><span class="small muted">已發（打勾才算）・行事曆排了 ${ps.length} 支</span></div>
     <div style="height:8px;border-radius:6px;background:var(--line);margin-top:8px;overflow:hidden"><div style="height:100%;width:${Math.min(100,Math.round(done/23*100))}%;background:var(--deep)"></div></div></div>`;
   boxes.forEach(x=>x.innerHTML=html);
+  // 12/24 清掉的舊行程：列出來，要的可以一件一件加回來
+  const bk=RAW.get("meta_backup_1224"),items=((bk&&bk.data&&bk.data.items)||[]).filter(x=>!RAW.has(x.id)||x.repeat);
+  if(F&&$("#schedBox")&&items.length&&!(bk.data.hidden)){
+    $("#schedBox").innerHTML+=`<div class="card" style="margin-bottom:16px"><h2>12/24 清掉的舊行程（${items.length} 件）</h2>
+      <p class="small muted" style="margin:0 0 8px">照妳說的，除了客人預約，12/24 以後原本的事都先拿掉了。要留的按「加回來」。</p>
+      ${items.map(x=>`<div class="row" style="justify-content:space-between;gap:8px;margin:4px 0"><span class="small">${esc(x.repeat?"固定："+(x.title||x.what||""):mds(x.date)+" "+(x.title||x.what||""))}</span><button class="sm" data-act="restoreOld" data-id="${esc(x.id)}">加回來</button></div>`).join("")}
+      <div class="row" style="margin-top:8px"><button class="sm ghost" data-act="hideBackup">知道了，收起來</button></div></div>`}
 }
 function renderSchedOld(){
   const boxes=[$("#schedBox"),$("#schedBoxCal")].filter(Boolean);if(!boxes.length)return;
