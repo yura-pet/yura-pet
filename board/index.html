@@ -1170,6 +1170,11 @@ const SCHED=[
  ["2026-12-23","","整理｜剪引流 2（咪嚕，今天發）",S_MEDIA],
  ["2026-12-23","","整理｜剪營銷 1（置頂，他心通，週四發）",S_MEDIA],
  ["2026-12-23","","今天做｜畫引流 14（八寶粥）",S_MEDIA],
+ ["2026-12-24","","整理｜剪引流 14（八寶粥）",S_MEDIA],
+ ["2026-12-24","","今天做｜畫下週一的片＋錄旁白",S_MEDIA],
+ ["2026-12-25","早上","整理｜早上貓舍",S_OTHER],
+ ["2026-12-25","","整理｜剪下週一的片",S_MEDIA],
+ ["2026-12-25","","寫完定位 10 問",S_MEDIA],
  ["2026-12-26","","去洋洋日拍拿婚紗相簿（自備袋子）",S_OTHER],
  ["2027-01-25","","對發票",S_OTHER],
  ["2027-03-25","","對發票",S_OTHER],
@@ -1178,11 +1183,13 @@ const SCHED=[
  ["2027-09-25","","對發票",S_OTHER],
  ["2027-11-25","","對發票",S_OTHER]
 ];
-/* 每週固定的排法（12/24 起，一直排下去，沒有結束日）：
-   一 引流、二 人設、三 引流、四 營銷、五 引流，晚上 7 點發。影片都用畫的；人設單週畫、雙週口播。
-   一天最多 3 件事，週六放假，週日最多 2 件。畫好、錄好、剪好都在發片之前。 */
-const GEN_START="2026-12-21",TPL_START="2026-12-24";
-// 這週發的是有名字的那幾支（編號跟文案總表一樣）；之後的週先寫種類和發片日，挑好哪支再改
+/* 每週固定的排法（12/27 起，一直排下去，沒有結束日）：
+   發片：一 人設、二 引流、三 營銷、四 引流、五 引流，晚上 7 點。人設單週畫、雙週口播。
+   製作用固定單位，不跟哪天發綁死，可以一直往前多做：
+   日 寫文案 3 篇；一 寫文案 3 篇＋錄旁白；二、三、四 畫 2 張＋剪 2 支（三 隔週回土城）；五 貓舍；六 休息。
+   一週做 6 支、發 5 支，多的 1 支當引流備用片。一天最多 3 件事。 */
+const GEN_START="2026-12-21",TPL_START="2026-12-27";
+// 12/21 這週發的是有名字的那幾支（編號跟文案總表一樣）；之後的週只寫種類
 const POST_SPECIAL={"2026-12-21":["引流 1（置頂，Kumo）",1],"2026-12-22":["人設 1（置頂，小饞）",1],"2026-12-23":["引流 2（咪嚕）",1],"2026-12-24":["營銷 1（置頂，他心通）",1],"2026-12-25":["引流 14（八寶粥）",1]};
 const POST_EXTRA={"2027-01-10":"（備用片）"};
 const isHome=d=>{const n=Math.round((pd(d)-pd("2026-12-23"))/864e5);return n>=0&&n%14===0};
@@ -1190,43 +1197,33 @@ const monOf=d=>addDays(d,-((pd(d).getDay()+6)%7));
 const isKoubo=d=>Math.round((pd(monOf(d))-pd(GEN_START))/864e5/7)%2===1;
 // 特別的日子：拿掉某件事（-標題）或加一件事（[時間,標題,分類]）
 const OVR={
-  "2026-12-24":["-今天做｜畫 12/28 引流",["","今天做｜畫 12/28 引流＋錄旁白",S_MEDIA]],
-  "2026-12-25":[["","寫完定位 10 問",S_MEDIA]],
-  "2026-12-28":["-今天做｜錄 12/29 人設（口播）",["","今天做｜錄口播：12/29 人設＋天使傳聲機推薦",S_MEDIA]],
-  "2026-12-29":[["","改名稱、Bio、精選動態",S_MEDIA]],
+  "2026-12-28":["-今天做｜錄人設口播",["","今天做｜錄口播：人設＋天使傳聲機推薦",S_MEDIA]],
+  "2026-12-29":[["","整理｜剪天使傳聲機推薦影片","自媒體課程"]],
+  "2026-12-31":[["","改名稱、Bio、精選動態",S_MEDIA]],
   "2027-01-01":[["","「個案故事」精選上架",S_MEDIA]],
   "2027-01-04":[["","開陪跑班候補登記",S_MEDIA]],
   "2027-01-12":[["","回顧哪支私訊最多，看新增追蹤、收藏分享、私訊數",S_MEDIA]]
 };
 function postMap(to){
-  const m={},cnt={引流:0,人設:0,營銷:0},TYPE={1:"引流",2:"人設",3:"引流",4:"營銷",5:"引流"};
+  const m={},TYPE={1:"人設",2:"引流",3:"營銷",4:"引流",5:"引流"};
   for(let d=GEN_START;d<=to;d=addDays(d,1)){const w=pd(d).getDay();
-    if(d==="2026-12-30"){m[d]={label:"天使傳聲機推薦影片",ref:"天使傳聲機推薦影片",drawn:false,cat:"自媒體課程"};continue}
-    const md=+d.slice(5,7)+"/"+(+d.slice(8));
-    if(POST_SPECIAL[d]){const[l,dr]=POST_SPECIAL[d];m[d]={label:l,ref:l,drawn:!!dr,cat:S_MEDIA}}
-    else if(TYPE[w]){const t=TYPE[w],kb=t==="人設"&&isKoubo(d),l=t+(kb?"（口播）":"");m[d]={label:l,ref:" "+md+" "+l,drawn:!kb,cat:S_MEDIA}}
-    else if(POST_EXTRA[d]){m[d]={label:"引流"+POST_EXTRA[d],ref:" "+md+" 引流（備用片）",drawn:true,cat:S_MEDIA,extra:true}}}
+    if(d==="2026-12-30"){m[d]={label:"天使傳聲機推薦影片",cat:"自媒體課程"};continue}
+    if(POST_SPECIAL[d]){m[d]={label:POST_SPECIAL[d][0],cat:S_MEDIA};continue}
+    if(d<"2026-12-28")continue;
+    if(TYPE[w]){const t=TYPE[w],kb=t==="人設"&&isKoubo(d);m[d]={label:t+(kb?"（口播）":""),cat:S_MEDIA}}
+    else if(POST_EXTRA[d])m[d]={label:"引流"+POST_EXTRA[d],cat:S_MEDIA}}
   return m;
 }
 function genRows(to){
-  const P=postMap(addDays(to,14)),rows=[];
-  const lab=d=>P[d]&&P[d].ref,drawn=ds=>ds.filter(d=>P[d]&&P[d].drawn).map(d=>P[d].ref);
-  const extrasIn=(a,b)=>Object.keys(P).filter(d=>P[d].extra&&d>a&&d<=b);
-  const thuDraws=d=>{const m=addDays(d,4),t=addDays(d,5);return drawn([m]).concat(P[t]&&P[t].drawn&&/^人設/.test(P[t].label)?[P[t].ref]:[]).concat(extrasIn(d,m).map(x=>P[x].ref))};
+  const P=postMap(to),rows=[];
   for(let d=GEN_START;d<=to;d=addDays(d,1)){const w=pd(d).getDay();
     if(P[d])rows.push([d,"19:00","發片｜"+P[d].label,P[d].cat]);
     if(d<TPL_START)continue;
-    const W=[],add=(t,ti,c)=>W.push([d,t,ti.replace(/、 /g,"、"),c||S_MEDIA]);
-    if(w===0){add("","今天做｜看下週文案（人設＋營銷＋引流）");add("","整理｜精選動態")}
-    if(w===1){const tue=addDays(d,1),wed=addDays(d,2),thu=addDays(d,3);
-      const dr=drawn([wed,addDays(d,3)]).concat(drawn([addDays(d,4)]),thuDraws(thu));
-      if(dr.length)add("","今天做｜錄旁白："+dr.map(x=>x.trim()).join("、"));
-      if(P[tue]&&!P[tue].drawn)add("","今天做｜錄"+lab(tue));
-      if(P[tue])add("","整理｜剪"+lab(tue))}
-    if(w===2){const dr=drawn([addDays(d,1),addDays(d,2)]);if(dr.length)add("","今天做｜畫"+dr.join("、"));if(P[addDays(d,1)])add("","整理｜剪"+lab(addDays(d,1)),P[addDays(d,1)].cat)}
-    if(w===3){const dr=drawn([addDays(d,2)]);if(dr.length)add("","今天做｜畫"+dr.join("、"));if(P[addDays(d,1)])add("","整理｜剪"+lab(addDays(d,1)));if(isHome(d))add("","整理｜回土城",S_OTHER)}
-    if(w===4){const dr=thuDraws(d);if(dr.length)add("","今天做｜畫"+dr.join("、"));if(P[addDays(d,1)])add("","整理｜剪"+lab(addDays(d,1)));add("","今天做｜想下週人設＋營銷素材")}
-    if(w===5){add("早上","整理｜早上貓舍",S_OTHER);const m=addDays(d,3);if(P[m])add("","整理｜剪"+lab(m));extrasIn(d,m).forEach(x=>add("","整理｜剪"+P[x].ref))}
+    const W=[],add=(t,ti,c)=>W.push([d,t,ti,c||S_MEDIA]),kb=isKoubo(d);
+    if(w===0)add("","今天做｜寫文案 3 篇");
+    if(w===1){add("","今天做｜寫文案 3 篇");add("","今天做｜錄旁白");if(kb)add("","今天做｜錄人設口播")}
+    if(w>=2&&w<=4){add("","今天做｜畫"+(kb&&w===2?" 1 張":" 2 張"));add("","整理｜剪 2 支");if(w===3&&isHome(d))add("","整理｜回土城",S_OTHER)}
+    if(w===5)add("早上","整理｜早上貓舍",S_OTHER);
     let work=W;
     for(const o of OVR[d]||[]){if(typeof o==="string")work=work.filter(x=>x[2]!==o.slice(1));else work.push([d,...o])}
     rows.push(...work)}
@@ -1247,7 +1244,7 @@ function schedPlan(rows){
   return {dels,adds};
 }
 const wdTxt=x=>x[4]==="daily"?"每天":x[4]==="weekly"?"每週"+x[5].map(i=>WK[i]).join("、"):mds(x[0]);
-const SCHED_V=28;
+const SCHED_V=29;
 let SCHED_KEEP=null;
 const isOldReels=p=>!p.type&&p.repeat&&/拍\s*reels/i.test(p.title||"")&&p.from!=="新固定排程";
 let autoBusy=false,autoDone=false;
