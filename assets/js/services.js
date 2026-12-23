@@ -40,17 +40,17 @@ const PET_ADDONS = [
   { key: "pet2", group: "pets", label: "🐾 加 1 隻（共 2 隻）", price: PET_EXTRA },
   { key: "pet3", group: "pets", label: "🐾 加 2 隻（共 3 隻）", price: PET_EXTRA * 2 }
 ];
-// 找寵套組（溝通＋似顏繪）加隻時，每多一幅似顏繪 +1,000（照套組價）
+// 找寵套組（溝通＋似顏繪）加隻時，每多一幅似顏繪 +1,500
 const IS_ART = st => /-art$/.test(st.plan || "");
 const ART_MORE = [
-  { key: "art2", group: "artx", showIf: IS_ART, label: "🎨 多 1 幅似顏繪", price: 1000 },
-  { key: "art3", group: "artx", showIf: IS_ART, label: "🎨 多 2 幅似顏繪", price: 2000 }
+  { key: "art2", group: "artx", showIf: IS_ART, label: "🎨 多 1 幅似顏繪", price: 1500 },
+  { key: "art3", group: "artx", showIf: IS_ART, label: "🎨 多 2 幅似顏繪", price: 3000 }
 ];
 // 這兩組在預約頁用下拉選數量（同組只能選一個）
 export const ADDON_SELECTS = {
   pets: { title: "🐾 要一起找幾隻", hint: "每多 1 隻 +NT$1,680、多 20 分鐘，最多 3 隻", none: "只找 1 隻", short: { pet2: "加 1 隻（共 2 隻）", pet3: "加 2 隻（共 3 隻）" } },
   dpets: { title: "🐾 要一起溝通幾隻", hint: "每多 1 隻 +NT$2,200，最多 3 隻", none: "只溝通 1 隻", short: { dpet2: "加 1 隻（共 2 隻）", dpet3: "加 2 隻（共 3 隻）" } },
-  artx: { title: "🎨 要多畫幾幅似顏繪", hint: "套組已含 1 幅；每多 1 幅 +NT$1,000，含畫框、含運費。每幅畫框想要不一樣的話，送出後在 LINE 跟我說", none: "不用，1 幅就好", short: { art2: "多 1 幅", art3: "多 2 幅" } }
+  artx: { title: "🎨 要多畫幾幅似顏繪", hint: "套組已含 1 幅；每多 1 幅 +NT$1,500，含畫框、含運費。每幅畫框想要不一樣的話，送出後在 LINE 跟我說", none: "不用，1 幅就好", short: { art2: "多 1 幅", art3: "多 2 幅" } }
 };
 // 離世：每多一隻 +2,200（最多 3 隻）
 const DEC_PET_ADDONS = [

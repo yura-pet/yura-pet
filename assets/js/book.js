@@ -1,6 +1,6 @@
-import { chrome, esc, toast, copyText, lineHref, lineMessageHref, showReviews } from "./common.js?v=20261223q";
-import { SERVICES, SERVICE_ORDER, ADDON_SELECTS, money } from "./services.js?v=20261223q";
-import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel, getFrom } from "./db.js?v=20261223q";
+import { chrome, esc, toast, copyText, lineHref, lineMessageHref, showReviews } from "./common.js?v=20261223r";
+import { SERVICES, SERVICE_ORDER, ADDON_SELECTS, money } from "./services.js?v=20261223r";
+import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel, getFrom } from "./db.js?v=20261223r";
 
 chrome("book", { cta: false });
 
