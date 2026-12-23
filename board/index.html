@@ -1198,9 +1198,8 @@ const monOf=d=>addDays(d,-((pd(d).getDay()+6)%7));
 const isKoubo=d=>Math.round((pd(monOf(d))-pd(GEN_START))/864e5/7)%2===1;
 // 特別的日子：拿掉某件事（-標題）或加一件事（[時間,標題,分類]）
 const OVR={
-  "2026-12-27":["-今天做｜錄 2 段旁白",["","整理｜剪阿福",S_MEDIA],["","今天做｜想下週文案",S_MEDIA]],
+  "2026-12-27":["-今天做｜錄 2 段旁白",["","整理｜剪阿福",S_MEDIA],["","今天做｜想文案 3 篇",S_MEDIA]],
   "2026-12-28":["-今天做｜錄人設口播","-今天做｜寫文案 3 篇",["","今天做｜錄天使傳聲機推薦口播","自媒體課程"],["","整理｜剪人設口播（今天發）",S_MEDIA]],
-  "2026-12-30":[["","寫完定位 10 問",S_MEDIA]],
   "2026-12-29":[["","整理｜剪天使傳聲機推薦影片","自媒體課程"]],
   "2026-12-31":[["","改名稱、Bio、精選動態",S_MEDIA]],
   "2027-01-01":[["","「個案故事」精選上架",S_MEDIA]],
@@ -1247,7 +1246,7 @@ function schedPlan(rows){
   return {dels,adds};
 }
 const wdTxt=x=>x[4]==="daily"?"每天":x[4]==="weekly"?"每週"+x[5].map(i=>WK[i]).join("、"):mds(x[0]);
-const SCHED_V=34;
+const SCHED_V=35;
 let SCHED_KEEP=null;
 const isOldReels=p=>!p.type&&p.repeat&&/拍\s*reels/i.test(p.title||"")&&p.from!=="新固定排程";
 let autoBusy=false,autoDone=false;
