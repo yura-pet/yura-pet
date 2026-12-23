@@ -49,7 +49,7 @@ const ART_MORE = [
 // 這兩組在預約頁用下拉選數量（同組只能選一個）
 export const ADDON_SELECTS = {
   pets: { title: "🐾 要一起找幾隻", hint: "每多 1 隻 +NT$1,680、多 20 分鐘，最多 3 隻", none: "只找 1 隻", short: { pet2: "加 1 隻（共 2 隻）", pet3: "加 2 隻（共 3 隻）" } },
-  artx: { title: "🎨 要多畫幾幅似顏繪", hint: "套組已含 1 幅；每多 1 幅 +NT$1,000，含畫框、含運費。畫框款式寫在「其他要一起找的毛孩」那格", none: "不用，1 幅就好", short: { art2: "多 1 幅", art3: "多 2 幅" } }
+  artx: { title: "🎨 要多畫幾幅似顏繪", hint: "套組已含 1 幅；每多 1 幅 +NT$1,000，含畫框、含運費。每幅畫框想要不一樣的話，送出後在 LINE 跟我說", none: "不用，1 幅就好", short: { art2: "多 1 幅", art3: "多 2 幅" } }
 };
 const MORE_PETS = st => !!(st.addons && (st.addons.has("pet2") || st.addons.has("pet3")));
 
@@ -128,7 +128,7 @@ export const SERVICES = {
     methods: ["視訊", "照片＋語音", "照片＋文字"],
     methodHint: "視訊與語音都會提供錄音紀錄；文字適合想慢慢閱讀、反覆查看的人。",
     addons: [
-      ADD_LIFE, ADD_FU,
+      ...ART_MORE, ADD_LIFE, ADD_FU,
       { key: "urgent", label: "⏰ 緊急溝通", price: 1000, hint: "需要盡快安排時使用。" },
       ...EXT_ADDONS,
       ...CHAT_ADDONS
