@@ -37,10 +37,10 @@ const EXT_ADDONS = [
 // 找寵：單溝通可以一次找好幾隻（最多 3 隻，只能選一個；單溝通＋奇門遁甲不能加）
 const PET_EXTRA = 1680; // 每多一隻的價錢
 const PET_ADDONS = [
-  { key: "pet2", group: "pets", showIf: st => !/^qimen/.test(st.plan || ""), label: "🐾 加 1 隻（一起找 2 隻・共 40 分鐘）", price: PET_EXTRA, hint: "每隻 20 分鐘，最多 3 隻。" },
-  { key: "pet3", group: "pets", showIf: st => !/^qimen/.test(st.plan || ""), label: "🐾 加 2 隻（一起找 3 隻・共 60 分鐘）", price: PET_EXTRA * 2, hint: "每隻 20 分鐘，最多 3 隻。" }
+  { key: "pet2", group: "pets", showIf: st => !/^qimen/.test(st.plan || ""), label: "🐾 加 1 隻", price: PET_EXTRA, hint: "一起找 2 隻・共 40 分鐘" },
+  { key: "pet3", group: "pets", showIf: st => !/^qimen/.test(st.plan || ""), label: "🐾 加 2 隻", price: PET_EXTRA * 2, hint: "一起找 3 隻・共 60 分鐘（最多 3 隻）" }
 ];
-const MORE_PETS = st => /^comm[23]$/.test(st.plan || ""); // 單溝通 2 隻、3 隻
+const MORE_PETS = st => !!(st.addons && (st.addons.has("pet2") || st.addons.has("pet3")));
 
 // 溝通結束後直接用 LINE 語音聊天（不是溝通，只能選一個，最多 10 分鐘）
 const CHAT_HINT = "溝通完直接用 LINE 語音跟 Yura 聊（不是溝通，不會再跟毛孩連線）。";
@@ -213,15 +213,11 @@ export const SERVICES = {
     plans: withBundles([
       { key: "comm", label: "單溝通", meta: "20 分鐘・一次就結束", price: 1680,
         includes: ["感受牠的位置、周圍環境、身心狀態", "提供錄音或文字紀錄"] },
-      { key: "comm2", label: "加 1 隻", fullLabel: "單溝通（2 隻）", meta: "一起找 2 隻・共 40 分鐘", price: 3360, show: "+NT$1,680", // 總價照 3,360 算
-        includes: ["每隻 20 分鐘", "感受牠們的位置、周圍環境、身心狀態", "提供錄音或文字紀錄"] },
-      { key: "comm3", label: "加 2 隻", fullLabel: "單溝通（3 隻）", meta: "一起找 3 隻・共 60 分鐘", price: 5040, show: "+NT$3,360", // 總價照 5,040 算
-        includes: ["每隻 20 分鐘", "感受牠們的位置、周圍環境、身心狀態", "提供錄音或文字紀錄"] },
       { key: "qimen", label: "單溝通＋奇門遁甲", meta: "20 分鐘・一次就結束", price: 4680,
         desc: "道長起卦，我來解卦，教你怎麼看、怎麼去找。", info: ADD_QIMEN.info,
         includes: ["感受牠的位置、周圍環境、身心狀態", "提供錄音或文字紀錄"] }
-    ], ["comm2", "comm3"]),
-    addons: [ ADD_LIFE, ADD_FU, ...CHAT_ADDONS], // 奇門遁甲已經在方案「單溝通＋奇門遁甲」裡，不再放加購
+    ]),
+    addons: [...PET_ADDONS, ADD_LIFE, ADD_FU, ...CHAT_ADDONS], // 奇門遁甲已經在方案「單溝通＋奇門遁甲」裡，不再放加購
     mustKnow: [
       "預約前，請一定要先看完下方的「找寵服務事前說明書」，看完才知道要選哪個方案、要不要加購生死與轉世確認。",
       "找寵服務提供的是搜尋輔助資訊與方向，不保證一定尋回。",
