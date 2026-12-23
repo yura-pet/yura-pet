@@ -40,6 +40,12 @@ const PET_ADDONS = [
   { key: "pet2", group: "pets", label: "🐾 加 1 隻", price: PET_EXTRA, hint: "一起找 2 隻・共 40 分鐘" },
   { key: "pet3", group: "pets", label: "🐾 加 2 隻", price: PET_EXTRA * 2, hint: "一起找 3 隻・共 60 分鐘（最多 3 隻）" }
 ];
+// 找寵套組（溝通＋似顏繪）加隻時，每多一幅似顏繪 +1,000（照套組價）
+const IS_ART = st => /-art$/.test(st.plan || "");
+const ART_MORE = [
+  { key: "art2", group: "artx", showIf: IS_ART, label: "🎨 多一幅似顏繪", price: 1000, hint: "第 2 隻也畫一幅，含畫框、含運費；畫框款式寫在「其他要一起找的毛孩」那格" },
+  { key: "art3", group: "artx", showIf: IS_ART, label: "🎨 多兩幅似顏繪", price: 2000, hint: "第 2、3 隻各畫一幅，含畫框、含運費；畫框款式寫在「其他要一起找的毛孩」那格" }
+];
 const MORE_PETS = st => !!(st.addons && (st.addons.has("pet2") || st.addons.has("pet3")));
 
 // 溝通結束後直接用 LINE 語音聊天（不是溝通，只能選一個，最多 10 分鐘）
@@ -221,7 +227,7 @@ export const SERVICES = {
     ]),
     methods: ["照片＋視訊", "照片＋語音", "照片＋文字"],
     methodHint: "視訊與語音都會同步錄音並提供錄音紀錄。",
-    addons: [...PET_ADDONS, ADD_LIFE, ADD_FU, ...CHAT_ADDONS], // 奇門遁甲已經在方案「單溝通＋奇門遁甲」裡，不再放加購
+    addons: [...PET_ADDONS, ...ART_MORE, ADD_LIFE, ADD_FU, ...CHAT_ADDONS], // 奇門遁甲已經在方案「單溝通＋奇門遁甲」裡，不再放加購
     mustKnow: [
       "預約前，請一定要先看完下方的「找寵服務事前說明書」，看完才知道要選哪個方案、要不要加購生死與轉世確認。",
       "找寵服務提供的是搜尋輔助資訊與方向，不保證一定尋回。",
