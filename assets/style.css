@@ -329,3 +329,6 @@ a.plan-row:hover{background:rgba(255,240,231,.7)}
 
 .choice.off{opacity:.55;cursor:not-allowed}
 .choice .off-note{color:#b5523b}
+
+.choice.qty{flex-wrap:wrap;gap:8px;cursor:default}
+.choice.qty select{width:100%;margin-top:6px;padding:10px;border-radius:10px;font-size:16px}

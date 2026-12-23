@@ -1,6 +1,6 @@
-import { chrome, esc, toast, copyText, lineHref, lineMessageHref, showReviews } from "./common.js?v=20261223n";
-import { SERVICES, SERVICE_ORDER, money } from "./services.js?v=20261223n";
-import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel, getFrom } from "./db.js?v=20261223n";
+import { chrome, esc, toast, copyText, lineHref, lineMessageHref, showReviews } from "./common.js?v=20261223o";
+import { SERVICES, SERVICE_ORDER, ADDON_SELECTS, money } from "./services.js?v=20261223o";
+import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel, getFrom } from "./db.js?v=20261223o";
 
 chrome("book", { cta: false });
 
@@ -36,6 +36,9 @@ const isReq = f => typeof f.required === "function" ? f.required(state) : !!f.re
 const showMethods = () => !!(svc().methods && !(planObj() || {}).noMethod);
 const prepList = () => { const s = svc(), hit = (s.prepareIf || []).find(([fn]) => fn(state)); return hit ? hit[1] : s.prepare; };
 const hasSlotStep = () => svc() && svc().slot !== "none" && !(planObj() || {}).noSlot;
+const addonSelect = (g, items) => { const cfg = ADDON_SELECTS[g], cur = items.find(a => state.addons.has(a.key));
+  return `<div class="choice qty"><span class="c-main"><span class="c-t">${esc(cfg.title)}</span><br><span class="c-m">${esc(cfg.hint)}</span></span>
+    <select name="addonSel" data-group="${g}"><option value="">${esc(cfg.none)}</option>${items.map(a => `<option value="${a.key}" ${cur && cur.key === a.key ? "selected" : ""}>${esc((cfg.short || {})[a.key] || a.label)}　+${money(a.price)}</option>`).join("")}</select></div>`; };
 const visAddons = () => svc().addons.filter(a => !a.showIf || a.showIf(state));
 const chosenAddons = () => visAddons().filter(a => state.addons.has(a.key));
 const total = () => (planObj()?.price || 0) + chosenAddons().reduce((n, a) => n + a.price, 0);
@@ -200,7 +203,7 @@ function stepDetails() {
       <div class="choices inline">${s.methods.map(m => `<label class="choice"><input type="radio" name="method" value="${esc(m)}" ${state.method === m ? "checked" : ""}><span class="c-main"><span class="c-t">${esc(m)}</span></span></label>`).join("")}</div>
       ${s.methodHint ? `<div class="hint">${esc(s.methodHint)}</div>` : ""}</div>` : ""}
     ${visAddons().length ? `<div class="field"><div class="lbl">加購（可不選）</div>
-      <div class="choices">${visAddons().map(a => `<label class="choice${a.offIf && a.offIf(state) ? " off" : ""}"><input type="checkbox" name="addon" value="${a.key}" ${state.addons.has(a.key) ? "checked" : ""} ${a.offIf && a.offIf(state) ? "disabled" : ""}>
+      <div class="choices">${visAddons().map((a, i, arr) => ADDON_SELECTS[a.group] ? (arr.findIndex(x => x.group === a.group) === i ? addonSelect(a.group, arr.filter(x => x.group === a.group)) : "") : `<label class="choice${a.offIf && a.offIf(state) ? " off" : ""}"><input type="checkbox" name="addon" value="${a.key}" ${state.addons.has(a.key) ? "checked" : ""} ${a.offIf && a.offIf(state) ? "disabled" : ""}>
       <span class="c-main"><span class="c-t">${esc(a.label)}</span>${a.hint ? `<br><span class="c-m">${esc(a.hint)}</span>` : ""}${a.offIf && a.offIf(state) ? `<br><span class="c-m off-note">${esc(a.offNote || "")}</span>` : ""}${a.info ? `<span class="c-info">${a.info.map(([t, items]) => `<span class="ci-t">${esc(t)}</span><ul>${items.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`).join("")}</span>` : ""}</span><span class="c-p">+${money(a.price)}</span></label>`).join("")}</div></div>` : ""}
     <h3 style="margin-top:24px">毛孩資料</h3>
     <div class="form-grid" id="fields"></div>
@@ -251,6 +254,9 @@ function stepDetails() {
     saveDraft(); const y = scrollY; stepDetails(); scrollTo(0, y);
   });
   stage.querySelectorAll("input[name=method]").forEach(r => r.onchange = () => { state.method = r.value; saveDraft(); });
+  stage.querySelectorAll("select[name=addonSel]").forEach(sel => sel.onchange = () => {
+    s.addons.filter(x => x.group === sel.dataset.group).forEach(x => state.addons.delete(x.key));
+    if (sel.value) state.addons.add(sel.value); saveDraft(); drawFields(); drawSum(); });
   stage.querySelectorAll("input[name=addon]").forEach(r => r.onchange = () => {
     const a = s.addons.find(x => x.key === r.value);
     if (r.checked && a && a.group) s.addons.filter(x => x.group === a.group && x.key !== a.key).forEach(x => {
