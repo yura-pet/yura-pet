@@ -1,6 +1,6 @@
-import { chrome, esc, toast, copyText, lineHref, lineMessageHref, showReviews } from "./common.js?v=20261223f";
-import { SERVICES, SERVICE_ORDER, money } from "./services.js?v=20261223f";
-import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel, getFrom } from "./db.js?v=20261223f";
+import { chrome, esc, toast, copyText, lineHref, lineMessageHref, showReviews } from "./common.js?v=20261223g";
+import { SERVICES, SERVICE_ORDER, money } from "./services.js?v=20261223g";
+import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel, getFrom } from "./db.js?v=20261223g";
 
 chrome("book", { cta: false });
 
@@ -377,7 +377,7 @@ async function stepSlots() {
 // ---------- Step 4 確認 ----------
 function rows() {
   const s = svc(), p = planObj();
-  const r = [["服務", s.name], ["方案", `${p.label}${p.meta ? "（" + p.meta + "）" : ""}`]];
+  const r = [["服務", s.name], ["方案", `${p.fullLabel || p.label}${p.meta ? "（" + p.meta + "）" : ""}`]];
   if (state.method) r.push(["溝通方式", state.method]);
   const ad = chosenAddons();
   if (ad.length) r.push(["加購", ad.map(a => `${a.label} +${money(a.price)}`).join("\n")]);
