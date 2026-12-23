@@ -30,8 +30,8 @@ const ART_FIELDS = [
 
 // 加時（10 或 15 分鐘，只能選一個）
 const EXT_ADDONS = [
-  { key: "ext10", group: "ext", label: "加時 10 分鐘", price: 500, hint: "溝通延長 10 分鐘，可以多問一些問題。" },
-  { key: "ext15", group: "ext", label: "加時 15 分鐘", price: 700, hint: "溝通延長 15 分鐘，可以多問一些問題。" }
+  { key: "ext10", label: "加時 10 分鐘", price: 500, hint: "溝通延長 10 分鐘，可以多問一些問題。" },
+  { key: "ext15", label: "加時 15 分鐘", price: 700, hint: "溝通延長 15 分鐘，可以多問一些問題。" }
 ];
 
 // 找寵：單溝通可以一次找好幾隻（最多 3 隻，只能選一個；單溝通＋奇門遁甲不能加）
@@ -45,8 +45,8 @@ const MORE_PETS = st => !!(st.addons && (st.addons.has("pet2") || st.addons.has(
 // 溝通結束後直接用 LINE 語音聊天（不是溝通，只能選一個，最多 10 分鐘）
 const CHAT_HINT = "溝通完直接用 LINE 語音跟 Yura 聊（不是溝通，不會再跟毛孩連線）。";
 const CHAT_ADDONS = [
-  { key: "chat5", group: "chat", label: "溝通後語音聊天 5 分鐘", price: 200, hint: CHAT_HINT },
-  { key: "chat10", group: "chat", label: "溝通後語音聊天 10 分鐘", price: 350, hint: CHAT_HINT }
+  { key: "chat5", label: "溝通後語音聊天 5 分鐘", price: 200, hint: CHAT_HINT },
+  { key: "chat10", label: "溝通後語音聊天 10 分鐘", price: 350, hint: CHAT_HINT }
 ];
 
 // 離世溝通裡有選超度的方案（只要超度、溝通＋超度、溝通＋超度＋似顏繪）
