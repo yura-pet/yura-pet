@@ -37,8 +37,8 @@ const EXT_ADDONS = [
 // 找寵：單溝通可以一次找好幾隻（最多 3 隻，只能選一個；單溝通＋奇門遁甲不能加）
 const PET_EXTRA = 1680; // 每多一隻的價錢
 const PET_ADDONS = [
-  { key: "pet2", group: "pets", showIf: st => !/^qimen/.test(st.plan || ""), label: "🐾 加 1 隻", price: PET_EXTRA, hint: "一起找 2 隻・共 40 分鐘" },
-  { key: "pet3", group: "pets", showIf: st => !/^qimen/.test(st.plan || ""), label: "🐾 加 2 隻", price: PET_EXTRA * 2, hint: "一起找 3 隻・共 60 分鐘（最多 3 隻）" }
+  { key: "pet2", group: "pets", offIf: st => /^qimen/.test(st.plan || ""), offNote: "只能搭配「單溝通」，選奇門遁甲方案不能加", label: "🐾 加 1 隻", price: PET_EXTRA, hint: "一起找 2 隻・共 40 分鐘" },
+  { key: "pet3", group: "pets", offIf: st => /^qimen/.test(st.plan || ""), offNote: "只能搭配「單溝通」，選奇門遁甲方案不能加", label: "🐾 加 2 隻", price: PET_EXTRA * 2, hint: "一起找 3 隻・共 60 分鐘（最多 3 隻）" }
 ];
 const MORE_PETS = st => !!(st.addons && (st.addons.has("pet2") || st.addons.has("pet3")));
 

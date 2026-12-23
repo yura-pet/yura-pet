@@ -1,6 +1,6 @@
-import { chrome, esc, toast, copyText, lineHref, lineMessageHref, showReviews } from "./common.js?v=20261223i";
-import { SERVICES, SERVICE_ORDER, money } from "./services.js?v=20261223i";
-import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel, getFrom } from "./db.js?v=20261223i";
+import { chrome, esc, toast, copyText, lineHref, lineMessageHref, showReviews } from "./common.js?v=20261223j";
+import { SERVICES, SERVICE_ORDER, money } from "./services.js?v=20261223j";
+import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel, getFrom } from "./db.js?v=20261223j";
 
 chrome("book", { cta: false });
 
@@ -200,8 +200,8 @@ function stepDetails() {
       <div class="choices inline">${s.methods.map(m => `<label class="choice"><input type="radio" name="method" value="${esc(m)}" ${state.method === m ? "checked" : ""}><span class="c-main"><span class="c-t">${esc(m)}</span></span></label>`).join("")}</div>
       ${s.methodHint ? `<div class="hint">${esc(s.methodHint)}</div>` : ""}</div>` : ""}
     ${visAddons().length ? `<div class="field"><div class="lbl">加購（可不選）</div>
-      <div class="choices">${visAddons().map(a => `<label class="choice"><input type="checkbox" name="addon" value="${a.key}" ${state.addons.has(a.key) ? "checked" : ""}>
-      <span class="c-main"><span class="c-t">${esc(a.label)}</span>${a.hint ? `<br><span class="c-m">${esc(a.hint)}</span>` : ""}${a.info ? `<span class="c-info">${a.info.map(([t, items]) => `<span class="ci-t">${esc(t)}</span><ul>${items.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`).join("")}</span>` : ""}</span><span class="c-p">+${money(a.price)}</span></label>`).join("")}</div></div>` : ""}
+      <div class="choices">${visAddons().map(a => `<label class="choice${a.offIf && a.offIf(state) ? " off" : ""}"><input type="checkbox" name="addon" value="${a.key}" ${state.addons.has(a.key) ? "checked" : ""} ${a.offIf && a.offIf(state) ? "disabled" : ""}>
+      <span class="c-main"><span class="c-t">${esc(a.label)}</span>${a.hint ? `<br><span class="c-m">${esc(a.hint)}</span>` : ""}${a.offIf && a.offIf(state) ? `<br><span class="c-m off-note">${esc(a.offNote || "")}</span>` : ""}${a.info ? `<span class="c-info">${a.info.map(([t, items]) => `<span class="ci-t">${esc(t)}</span><ul>${items.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`).join("")}</span>` : ""}</span><span class="c-p">+${money(a.price)}</span></label>`).join("")}</div></div>` : ""}
     <h3 style="margin-top:24px">毛孩資料</h3>
     <div class="form-grid" id="fields"></div>
     <h3 style="margin-top:24px">聯絡方式</h3>
@@ -247,7 +247,7 @@ function stepDetails() {
   stage.querySelectorAll("input[name=plan]").forEach(r => r.onchange = () => {
     $("#fields").querySelectorAll("[data-f]").forEach(el => state.values[el.dataset.f] = el.value);
     state.plan = r.value;
-    svc().addons.forEach(a => { if (a.showIf && !a.showIf(state)) state.addons.delete(a.key); });
+    svc().addons.forEach(a => { if ((a.showIf && !a.showIf(state)) || (a.offIf && a.offIf(state))) state.addons.delete(a.key); });
     saveDraft(); const y = scrollY; stepDetails(); scrollTo(0, y);
   });
   stage.querySelectorAll("input[name=method]").forEach(r => r.onchange = () => { state.method = r.value; saveDraft(); });

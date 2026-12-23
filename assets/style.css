@@ -326,3 +326,6 @@ a.plan-row:hover{background:rgba(255,240,231,.7)}
 #plans .choice .c-t{word-break:keep-all;overflow-wrap:anywhere}
 #plans .choice{align-items:flex-start}
 #plans .choice input{margin-top:4px}
+
+.choice.off{opacity:.55;cursor:not-allowed}
+.choice .off-note{color:#b5523b}
