@@ -277,7 +277,8 @@ function minutesOf(b) {
   const m = sv.match(/(\d+)\s*分鐘/);
   let base = m ? +m[1] : /三寵|3 隻/.test(sv) ? 40 : /多寵|雙寵|2 隻/.test(sv) ? 30 : /離世/.test(sv) ? 30 : /單寵|單次溝通|一般溝通/.test(sv) ? 20 : 0;
   const chat = String(b.note || "").match(/溝通後語音聊天 (\d+) 分鐘/); // 溝通完接著聊天的時間也算進去
-  return base ? base + (+b.ext || 0) + (chat && !/聊天服務/.test(sv) ? +chat[1] : 0) : 0;
+  const pets = String(b.note || "").match(/加 (\d) 隻（一起找/); // 找寵多找幾隻，每隻多 20 分鐘
+  return base ? base + (+b.ext || 0) + (pets ? 20 * +pets[1] : 0) + (chat && !/聊天服務/.test(sv) ? +chat[1] : 0) : 0;
 }
 const hasArt = b => /似顏繪/.test(b.service || "");
 const durTag = b => { const n = minutesOf(b); return [n ? `⏱ ${n} 分鐘` : "", hasArt(b) ? "🎨 似顏繪" : ""].filter(Boolean).join("・"); };
