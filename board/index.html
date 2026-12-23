@@ -1200,8 +1200,8 @@ const isKoubo=d=>Math.round((pd(monOf(d))-pd(GEN_START))/864e5/7)%2===1;
 const OVR={
   "2026-12-24":["-今天做｜畫 2 張","-整理｜剪 2 支",["","今天做｜畫八寶粥",S_MEDIA],["","今天做｜畫阿福",S_MEDIA],["","今天做｜想天使傳聲機推薦文案","自媒體課程"]],
   "2026-12-25":[["","整理｜剪八寶粥（今天發）",S_MEDIA]],
-  "2026-12-27":["-整理｜剪 2 支","-今天做｜畫 2 張",["","今天做｜畫天使傳聲機推薦＋另 1 張",S_MEDIA],["","整理｜剪阿福（週一發）",S_MEDIA],["","今天做｜想文案 3 篇",S_MEDIA]],
-  "2026-12-28":["-今天做｜錄人設口播","-今天做｜寫文案 3 篇＋錄音",["","今天做｜錄人設口播",S_MEDIA],["","整理｜剪天使傳聲機推薦影片（週二發）","自媒體課程"],["","今天做｜錄音：1/4 引流、1/5 人設、1/6 引流",S_MEDIA]],
+  "2026-12-27":["-整理｜剪 2 支","-今天做｜畫 2 張",["","今天做｜畫天使傳聲機推薦＋另 1 張",S_MEDIA],["","整理｜剪阿福（週一發）",S_MEDIA]],
+  "2026-12-28":[["","整理｜剪天使傳聲機推薦影片（週二發）","自媒體課程"]],
   "2026-12-29":[["","整理｜剪人設口播（週三發）",S_MEDIA]],
 
   "2027-01-01":[["","「個案故事」精選上架",S_MEDIA]],
@@ -1236,10 +1236,10 @@ function genRows(to){
     let work=W;
     for(const o of OVR[d]||[]){if(typeof o==="string")work=work.filter(x=>x[2]!==o.slice(1));else work.push([d,...o])}
     rows.push(...work)}
-  // 每次「寫文案 3 篇」寫接下來依序要發的 3 支（12/30 以前的文案已經有了）
-  const Q=Object.keys(P).filter(d=>d>="2026-12-30"&&d!=="2026-12-29").sort();let qi=0;
+  // 每次「寫文案 3 篇」寫接下來依序要發的 3 支（12/29 以前的文案已經有了）
+  const Q=Object.keys(P).filter(d=>d>="2026-12-29").sort();let qi=0;
   const fmt=d=>+d.slice(5,7)+"/"+(+d.slice(8))+" "+P[d].label.replace(/（備用片）/,"備用");
-  for(const r of rows){if(/^今天做｜(寫|想)(下週)?文案 3 篇(＋錄音)?$/.test(r[2])){const pick=Q.slice(qi,qi+3);qi+=3;if(pick.length)r[2]=r[2]+"："+pick.map(fmt).join("、");if(r[0]==="2026-12-25")r[2]+="；加錄天使傳聲機推薦"}}
+  for(const r of rows){if(/^今天做｜(寫|想)(下週)?文案 3 篇(＋錄音)?$/.test(r[2])){const pick=Q.slice(qi,qi+3);qi+=3;if(pick.length)r[2]=r[2]+"："+pick.map(fmt).join("、")}}
   return rows;
 }
 const genTo=()=>addDays(today(),70);
@@ -1257,7 +1257,7 @@ function schedPlan(rows){
   return {dels,adds};
 }
 const wdTxt=x=>x[4]==="daily"?"每天":x[4]==="weekly"?"每週"+x[5].map(i=>WK[i]).join("、"):mds(x[0]);
-const SCHED_V=41;
+const SCHED_V=42;
 let SCHED_KEEP=null;
 const isOldReels=p=>!p.type&&p.repeat&&/拍\s*reels/i.test(p.title||"")&&p.from!=="新固定排程";
 let autoBusy=false,autoDone=false;
