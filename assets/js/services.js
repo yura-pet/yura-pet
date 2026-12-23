@@ -235,7 +235,7 @@ export const SERVICES = {
       { key: "petInfo", label: "品種與年齡", type: "text", required: true, placeholder: "例：米克斯貓・3 歲" },
       { key: "chip", label: "有沒有晶片", type: "select", options: ["有", "沒有", "不確定"], required: true },
       { key: "health", label: "健康狀況", type: "select", options: ["健康", "有慢性病或需要吃藥", "年紀比較大", "受傷或身體不舒服", "不確定"] },
-      { key: "lostTime", label: "走失的日期時間", type: "text", required: true, placeholder: "例：11/16 晚上 10 點左右" },
+      { key: "lostTime", label: "走失的日期時間、到現在多久了", type: "text", required: true, placeholder: "例：11/16 晚上 10 點左右，到現在 5 天" },
       { key: "lostPlace", label: "走失地點", type: "text", required: true, placeholder: "盡量寫到路名或附近地標" },
       { key: "howLost", label: "怎麼走丟的", type: "textarea", required: true, placeholder: "例：開門拿外送時從門縫跑出去" },
       { key: "lastSeen", label: "最後一次確定看到牠", type: "textarea", required: true, placeholder: "時間、地點、當時的樣子" },
