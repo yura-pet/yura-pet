@@ -417,8 +417,8 @@ function rebuild(){
     if(p.type){m.set(p.id,{...(p.data||{}),kind:p.type,id:p.id});continue}
     if(p.repeat){for(let d=r0;d<=r1;d=addDays(d,1))if(occurs(p,d)){const x=taskFrom(p);x.id=p.id+"@"+d;x.series=p.id;x.date=d;x.done=!!(p.doneDates||{})[d];x.rep=p.repeat==="range"?"連續幾天":p.repeat==="daily"?"每天":p.repeat==="weekly"?"每週"+(p.wd||[]).map(i=>WK[i]).join("、"):"每月";delete x.carriedFrom;m.set(x.id,x)}continue}
     const x=taskFrom(p);
-    // 沒做完、沒有固定時間的事：兩週內的會順延到今天（大日子不算）
-    if(!x.done&&!x.time&&x.date&&x.date<t&&x.date>=late&&!x.big){x.carriedFrom=x.carriedFrom||x.date;x.date=t}
+    // 沒做完、沒有固定時間的事：兩週內的會順延到今天（大日子不算；固定排程的事不順延，留在原本那天）
+    if(!x.done&&!x.time&&x.date&&x.date<t&&x.date>=late&&!x.big&&p.from!=="新固定排程"){x.carriedFrom=x.carriedFrom||x.date;x.date=t}
     m.set(x.id,x);
   }
   // 預約和似顏繪是後台的資料，這裡打勾只記在工作管理頁，不會改到後台
@@ -1248,7 +1248,7 @@ function schedPlan(rows){
   return {dels,adds};
 }
 const wdTxt=x=>x[4]==="daily"?"每天":x[4]==="weekly"?"每週"+x[5].map(i=>WK[i]).join("、"):mds(x[0]);
-const SCHED_V=36;
+const SCHED_V=37;
 let SCHED_KEEP=null;
 const isOldReels=p=>!p.type&&p.repeat&&/拍\s*reels/i.test(p.title||"")&&p.from!=="新固定排程";
 let autoBusy=false,autoDone=false;
