@@ -85,6 +85,8 @@ const OWNER_FIELDS = [
   { key: "ownerGender", label: "主人性別", type: "select", required: true, options: ["女", "男"], showIf: NEED_OWNER },
   { key: "ownerCity", label: "主人目前在哪個城市", type: "text", required: true, placeholder: "例：台中市", showIf: NEED_OWNER }
 ];
+// 找寵：奇門遁甲方案的主人資料先不放預約頁，Yura 之後在 LINE 另外跟客人要；生死與轉世確認仍要填
+const OWNER_FIELDS_SEARCH = OWNER_FIELDS.map(f => ({ ...f, showIf: has("life") }));
 const LIFE_FIELDS = [
   { key: "lifeWhat", label: "生死與轉世確認：想確認什麼", type: "select", required: true, showIf: has("life"),
     options: ["生死：牠還在不在", "轉世：新來的這隻是不是以前那隻回來了"] },
@@ -217,6 +219,8 @@ export const SERVICES = {
         desc: "道長起卦，我來解卦，教你怎麼看、怎麼去找。", info: ADD_QIMEN.info,
         includes: ["感受牠的位置、周圍環境、身心狀態", "提供錄音或文字紀錄"] }
     ]),
+    methods: ["照片＋視訊", "照片＋語音", "照片＋文字"],
+    methodHint: "視訊與語音都會同步錄音並提供錄音紀錄。",
     addons: [...PET_ADDONS, ADD_LIFE, ADD_FU, ...CHAT_ADDONS], // 奇門遁甲已經在方案「單溝通＋奇門遁甲」裡，不再放加購
     mustKnow: [
       "預約前，請一定要先看完下方的「找寵服務事前說明書」，看完才知道要選哪個方案、要不要加購生死與轉世確認。",
@@ -240,10 +244,10 @@ export const SERVICES = {
       { key: "searched", label: "已經做過哪些搜尋（可複選）", type: "multi",
         options: ["附近找過", "張貼協尋海報", "社群發文（IG、FB、Threads）", "協尋社團／網站", "詢問附近住戶、店家", "調閱監視器", "通報收容所／動保處", "還沒開始找"] },
       ...ART_FIELDS,
-      ...OWNER_FIELDS, ...LIFE_FIELDS, ...FU_FIELDS
+      ...OWNER_FIELDS_SEARCH, ...LIFE_FIELDS, ...FU_FIELDS
     ],
     prepare: ["毛孩近期照片兩張（正面一張、全身一張）", "以上照片請在送出後傳到 LINE 給我"],
-    prepareIf: [[NEED_OWNER, ["毛孩近期照片兩張（正面一張、全身一張）", "主人的自拍照（奇門遁甲、生死與轉世確認需要）", "以上照片請在送出後傳到 LINE 給我"]]]
+    prepareIf: [[has("life"), ["毛孩近期照片兩張（正面一張、全身一張）", "主人的自拍照（生死與轉世確認需要）", "以上照片請在送出後傳到 LINE 給我"]]]
   },
 
   illustration: {
