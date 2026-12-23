@@ -1198,9 +1198,9 @@ const monOf=d=>addDays(d,-((pd(d).getDay()+6)%7));
 const isKoubo=d=>Math.round((pd(monOf(d))-pd(GEN_START))/864e5/7)%2===1;
 // 特別的日子：拿掉某件事（-標題）或加一件事（[時間,標題,分類]）
 const OVR={
-  "2026-12-27":["-今天做｜錄 2 段旁白",["","整理｜剪阿福",S_MEDIA],["","今天做｜想文案 3 篇",S_MEDIA]],
-  "2026-12-28":["-今天做｜錄人設口播","-今天做｜寫文案 3 篇",["","今天做｜錄天使傳聲機推薦口播","自媒體課程"],["","整理｜剪人設口播（今天發）",S_MEDIA]],
-  "2026-12-29":[["","整理｜剪天使傳聲機推薦影片","自媒體課程"]],
+  "2026-12-27":["-今天做｜錄 2 段旁白",["","整理｜剪阿福（週一發）",S_MEDIA],["","今天做｜想文案 3 篇",S_MEDIA]],
+  "2026-12-28":["-今天做｜錄人設口播","-今天做｜寫文案 3 篇",["","今天做｜錄天使傳聲機推薦口播","自媒體課程"],["","整理｜剪天使傳聲機推薦影片（週二發）","自媒體課程"]],
+  "2026-12-29":[["","整理｜剪人設口播（週三發）",S_MEDIA]],
   "2026-12-31":[["","改名稱、Bio、精選動態",S_MEDIA]],
   "2027-01-01":[["","「個案故事」精選上架",S_MEDIA]],
   "2027-01-04":[["","開陪跑班候補登記",S_MEDIA]],
@@ -1209,7 +1209,9 @@ const OVR={
 function postMap(to){
   const m={},TYPE={1:"人設",2:"引流",3:"營銷",4:"引流",5:"引流"};
   for(let d=GEN_START;d<=to;d=addDays(d,1)){const w=pd(d).getDay();
-    if(d==="2026-12-30"){m[d]={label:"天使傳聲機推薦影片",cat:"自媒體課程"};continue}
+    if(d==="2026-12-29"){m[d]={label:"天使傳聲機推薦影片",cat:"自媒體課程"};continue}
+    if(d==="2026-12-28"){m[d]={label:"引流（阿福）",cat:S_MEDIA};continue}
+    if(d==="2026-12-30"){m[d]={label:"人設（口播）",cat:S_MEDIA};continue}
     if(POST_SPECIAL[d]){m[d]={label:POST_SPECIAL[d][0],cat:S_MEDIA};continue}
     if(d<"2026-12-28")continue;
     if(TYPE[w]){const t=TYPE[w],kb=t==="人設"&&isKoubo(d);m[d]={label:t+(kb?"（口播）":""),cat:S_MEDIA}}
@@ -1246,7 +1248,7 @@ function schedPlan(rows){
   return {dels,adds};
 }
 const wdTxt=x=>x[4]==="daily"?"每天":x[4]==="weekly"?"每週"+x[5].map(i=>WK[i]).join("、"):mds(x[0]);
-const SCHED_V=35;
+const SCHED_V=36;
 let SCHED_KEEP=null;
 const isOldReels=p=>!p.type&&p.repeat&&/拍\s*reels/i.test(p.title||"")&&p.from!=="新固定排程";
 let autoBusy=false,autoDone=false;
