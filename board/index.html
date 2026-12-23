@@ -1186,7 +1186,7 @@ const SCHED=[
 /* 每週固定的排法（12/24 起，一直排下去，沒有結束日）：
    發片：一 人設、二 引流、三 營銷、四 引流、五 引流，晚上 7 點。人設單週畫、雙週口播。
    製作用固定單位，不跟哪天發綁死，可以一直往前多做：
-   日 寫文案 3 篇；一 寫文案 3 篇＋錄旁白；二、三、四 畫 2 張＋剪 2 支（三 隔週回土城）；五 貓舍；六 休息。
+   日 畫 2 張＋錄 2 段旁白；一 寫文案 3 篇＋錄旁白；二、三、四 畫 2 張＋剪 2 支（三 隔週回土城）；五 貓舍＋寫文案 3 篇；六 休息。
    一週做 6 支、發 5 支，多的 1 支當引流備用片。一天最多 3 件事。 */
 const GEN_START="2026-12-21",TPL_START="2026-12-27";
 // 12/21 這週發的是有名字的那幾支（編號跟文案總表一樣）；之後的週只寫種類
@@ -1197,7 +1197,6 @@ const monOf=d=>addDays(d,-((pd(d).getDay()+6)%7));
 const isKoubo=d=>Math.round((pd(monOf(d))-pd(GEN_START))/864e5/7)%2===1;
 // 特別的日子：拿掉某件事（-標題）或加一件事（[時間,標題,分類]）
 const OVR={
-  "2026-12-27":["-今天做｜寫文案 3 篇",["","今天做｜畫 2 張",S_MEDIA],["","今天做｜錄 2 段旁白",S_MEDIA]],
   "2026-12-28":["-今天做｜錄人設口播",["","今天做｜錄口播：人設＋天使傳聲機推薦",S_MEDIA]],
   "2026-12-29":[["","整理｜剪天使傳聲機推薦影片","自媒體課程"]],
   "2026-12-31":[["","改名稱、Bio、精選動態",S_MEDIA]],
@@ -1221,10 +1220,10 @@ function genRows(to){
     if(P[d])rows.push([d,"19:00","發片｜"+P[d].label,P[d].cat]);
     if(d<TPL_START)continue;
     const W=[],add=(t,ti,c)=>W.push([d,t,ti,c||S_MEDIA]),kb=isKoubo(d);
-    if(w===0)add("","今天做｜寫文案 3 篇");
+    if(w===0){add("","今天做｜畫 2 張");add("","今天做｜錄 2 段旁白")}
     if(w===1){add("","今天做｜寫文案 3 篇");add("","今天做｜錄旁白");if(kb)add("","今天做｜錄人設口播")}
     if(w>=2&&w<=4){add("","今天做｜畫"+(kb&&w===2?" 1 張":" 2 張"));add("","整理｜剪 2 支");if(w===3&&isHome(d))add("","整理｜回土城",S_OTHER)}
-    if(w===5)add("早上","整理｜早上貓舍",S_OTHER);
+    if(w===5){add("早上","整理｜早上貓舍",S_OTHER);add("","今天做｜寫文案 3 篇")}
     let work=W;
     for(const o of OVR[d]||[]){if(typeof o==="string")work=work.filter(x=>x[2]!==o.slice(1));else work.push([d,...o])}
     rows.push(...work)}
@@ -1245,7 +1244,7 @@ function schedPlan(rows){
   return {dels,adds};
 }
 const wdTxt=x=>x[4]==="daily"?"每天":x[4]==="weekly"?"每週"+x[5].map(i=>WK[i]).join("、"):mds(x[0]);
-const SCHED_V=30;
+const SCHED_V=31;
 let SCHED_KEEP=null;
 const isOldReels=p=>!p.type&&p.repeat&&/拍\s*reels/i.test(p.title||"")&&p.from!=="新固定排程";
 let autoBusy=false,autoDone=false;
