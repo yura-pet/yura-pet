@@ -213,9 +213,9 @@ export const SERVICES = {
     plans: withBundles([
       { key: "comm", label: "單溝通", meta: "20 分鐘・一次就結束", price: 1680,
         includes: ["感受牠的位置、周圍環境、身心狀態", "提供錄音或文字紀錄"] },
-      { key: "comm2", label: "單溝通（2 隻）", meta: "共 40 分鐘・一次就結束", price: 3360,
+      { key: "comm2", label: "加 1 隻", meta: "一起找 2 隻・共 40 分鐘", price: 3360, show: "+NT$1,680", // 總價照 3,360 算
         includes: ["每隻 20 分鐘", "感受牠們的位置、周圍環境、身心狀態", "提供錄音或文字紀錄"] },
-      { key: "comm3", label: "單溝通（3 隻）", meta: "共 60 分鐘・一次就結束", price: 5040,
+      { key: "comm3", label: "加 2 隻", meta: "一起找 3 隻・共 60 分鐘", price: 5040, show: "+NT$3,360", // 總價照 5,040 算
         includes: ["每隻 20 分鐘", "感受牠們的位置、周圍環境、身心狀態", "提供錄音或文字紀錄"] },
       { key: "qimen", label: "單溝通＋奇門遁甲", meta: "20 分鐘・一次就結束", price: 4680,
         desc: "道長起卦，我來解卦，教你怎麼看、怎麼去找。", info: ADD_QIMEN.info,

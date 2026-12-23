@@ -1,6 +1,6 @@
-import { chrome, esc, toast, copyText, lineHref, lineMessageHref, showReviews } from "./common.js?v=20261223d";
-import { SERVICES, SERVICE_ORDER, money } from "./services.js?v=20261223d";
-import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel, getFrom } from "./db.js?v=20261223d";
+import { chrome, esc, toast, copyText, lineHref, lineMessageHref, showReviews } from "./common.js?v=20261223e";
+import { SERVICES, SERVICE_ORDER, money } from "./services.js?v=20261223e";
+import { getSettings, listOpenSlots, createBooking, submitPayment, slotLabel, getFrom } from "./db.js?v=20261223e";
 
 chrome("book", { cta: false });
 
@@ -172,7 +172,7 @@ const infoList = info => info ? `<span class="c-info">${info.map(([t, items]) =>
 function planChoice(p) {
   return `<label class="choice ${p.bundle ? "bundle" : ""}"><input type="radio" name="plan" value="${p.key}" ${state.plan === p.key ? "checked" : ""}>
     <span class="c-main"><span class="c-t">${esc(p.label).replace(/＋/g, "<wbr>＋")}</span>${p.meta ? `<span class="c-m pm">${esc(p.meta)}</span>` : ""}${p.desc ? `<span class="c-d">${esc(p.desc)}</span>` : ""}${infoList(p.info)}${p.includes ? `<span class="c-inc"><span class="c-inc-t">包含</span>${p.includes.map(i => `<span>✓ ${esc(i)}</span>`).join("")}</span>` : ""}</span>
-    <span class="c-p">${p.orig ? `<s class="orig">${money(p.orig)}</s>` : ""}${money(p.price)}${p.orig ? `<span class="save">省 ${money(p.orig - p.price)}</span>` : ""}</span></label>`;
+    <span class="c-p">${p.orig ? `<s class="orig">${money(p.orig)}</s>` : ""}${p.show ? esc(p.show) : money(p.price)}${p.orig ? `<span class="save">省 ${money(p.orig - p.price)}</span>` : ""}</span></label>`;
 }
 function planGroups(s) {
   const solo = s.plans.filter(p => !p.bundle), combo = s.plans.filter(p => p.bundle);
