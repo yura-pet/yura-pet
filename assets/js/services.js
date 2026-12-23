@@ -49,8 +49,15 @@ const ART_MORE = [
 // 這兩組在預約頁用下拉選數量（同組只能選一個）
 export const ADDON_SELECTS = {
   pets: { title: "🐾 要一起找幾隻", hint: "每多 1 隻 +NT$1,680、多 20 分鐘，最多 3 隻", none: "只找 1 隻", short: { pet2: "加 1 隻（共 2 隻）", pet3: "加 2 隻（共 3 隻）" } },
+  dpets: { title: "🐾 要一起溝通幾隻", hint: "每多 1 隻 +NT$2,200，最多 3 隻", none: "只溝通 1 隻", short: { dpet2: "加 1 隻（共 2 隻）", dpet3: "加 2 隻（共 3 隻）" } },
   artx: { title: "🎨 要多畫幾幅似顏繪", hint: "套組已含 1 幅；每多 1 幅 +NT$1,000，含畫框、含運費。每幅畫框想要不一樣的話，送出後在 LINE 跟我說", none: "不用，1 幅就好", short: { art2: "多 1 幅", art3: "多 2 幅" } }
 };
+// 離世：每多一隻 +2,200（最多 3 隻）
+const DEC_PET_ADDONS = [
+  { key: "dpet2", group: "dpets", label: "🐾 加 1 隻（共 2 隻）", price: 2200 },
+  { key: "dpet3", group: "dpets", label: "🐾 加 2 隻（共 3 隻）", price: 4400 }
+];
+const MORE_DEC = st => !!(st.addons && (st.addons.has("dpet2") || st.addons.has("dpet3")));
 const MORE_PETS = st => !!(st.addons && (st.addons.has("pet2") || st.addons.has("pet3")));
 
 // 溝通結束後直接用 LINE 語音聊天（不是溝通，只能選一個，最多 10 分鐘）
@@ -169,6 +176,7 @@ export const SERVICES = {
     methods: ["照片＋視訊", "照片＋語音", "照片＋文字"],
     methodHint: "視訊與語音都會同步錄音並提供錄音紀錄。",
     addons: [
+      ...DEC_PET_ADDONS, ...ART_MORE,
       ADD_LIFE, ADD_FU, // 超度只能跟溝通一起，放在方案「離世溝通＋超度」
       ...EXT_ADDONS,
       ...CHAT_ADDONS
@@ -189,6 +197,8 @@ export const SERVICES = {
       { key: "ceremony", label: "火化與法事是否已完成", type: "select", required: true,
         options: ["已完成", "尚未完成", "不確定"],
         hint: "如果最想了解的是轉世相關問題，建議在火化與法事完成之後再溝通，資訊會更完整穩定。" },
+      { key: "morePets", label: "其他一起溝通的毛孩", type: "textarea", required: MORE_DEC, showIf: MORE_DEC,
+        placeholder: "每隻寫：名字、品種與年齡、離世的日期時間" },
       { key: "questions", label: "想詢問的內容", type: "textarea", required: true, placeholder: "最重要的問題請放在前面" },
       { key: "salvationNote", type: "note", showIf: HAS_SALV,
         text: "🕯️【動物超度・請提供以下資料】老師會依照這些資料進行事前確認與儀式準備，資料只會用在這次的超度。溝通時我會問小動物需不需要元寶、蓮花或其他東西，問清楚再跟你說，貢品另外自費。" },
