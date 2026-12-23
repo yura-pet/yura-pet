@@ -34,6 +34,14 @@ const EXT_ADDONS = [
   { key: "ext15", group: "ext", label: "加時 15 分鐘", price: 700, hint: "溝通延長 15 分鐘，可以多問一些問題。" }
 ];
 
+// 找寵：單溝通可以一次找好幾隻（最多 3 隻，只能選一個；單溝通＋奇門遁甲不能加）
+const PET_EXTRA = 1680; // 每多一隻的價錢
+const PET_ADDONS = [
+  { key: "pet2", group: "pets", showIf: st => /^comm/.test(st.plan || ""), label: "🐾 加 1 隻（一起找 2 隻）", price: PET_EXTRA, hint: "第 2 隻一樣溝通 20 分鐘。" },
+  { key: "pet3", group: "pets", showIf: st => /^comm/.test(st.plan || ""), label: "🐾 加 2 隻（一起找 3 隻）", price: PET_EXTRA * 2, hint: "第 2、3 隻一樣各溝通 20 分鐘，最多 3 隻。" }
+];
+const MORE_PETS = st => !!(st.addons && (st.addons.has("pet2") || st.addons.has("pet3")));
+
 // 溝通結束後直接用 LINE 語音聊天（不是溝通，只能選一個，最多 10 分鐘）
 const CHAT_HINT = "溝通完直接用 LINE 語音跟 Yura 聊（不是溝通，不會再跟毛孩連線）。";
 const CHAT_ADDONS = [
@@ -209,7 +217,7 @@ export const SERVICES = {
         desc: "道長起卦，我來解卦，教你怎麼看、怎麼去找。", info: ADD_QIMEN.info,
         includes: ["感受牠的位置、周圍環境、身心狀態", "提供錄音或文字紀錄"] }
     ]),
-    addons: [ADD_LIFE, ADD_FU, ...CHAT_ADDONS], // 奇門遁甲已經在方案「單溝通＋奇門遁甲」裡，不再放加購
+    addons: [...PET_ADDONS, ADD_LIFE, ADD_FU, ...CHAT_ADDONS], // 奇門遁甲已經在方案「單溝通＋奇門遁甲」裡，不再放加購
     mustKnow: [
       "預約前，請一定要先看完下方的「找寵服務事前說明書」，看完才知道要選哪個方案、要不要加購生死與轉世確認。",
       "找寵服務提供的是搜尋輔助資訊與方向，不保證一定尋回。",
@@ -227,6 +235,8 @@ export const SERVICES = {
       { key: "lostPlace", label: "走失地點", type: "text", required: true, placeholder: "盡量寫到路名或附近地標" },
       { key: "howLost", label: "怎麼走丟的", type: "textarea", required: true, placeholder: "例：開門拿外送時從門縫跑出去" },
       { key: "lastSeen", label: "最後一次確定看到牠", type: "textarea", required: true, placeholder: "時間、地點、當時的樣子" },
+      { key: "morePets", label: "其他要一起找的毛孩", type: "textarea", required: MORE_PETS, showIf: MORE_PETS,
+        placeholder: "每隻寫：名字、品種與年齡、有沒有晶片、走失時間地點（跟第 1 隻一樣可以寫「同上」）" },
       { key: "searched", label: "已經做過哪些搜尋（可複選）", type: "multi",
         options: ["附近找過", "張貼協尋海報", "社群發文（IG、FB、Threads）", "協尋社團／網站", "詢問附近住戶、店家", "調閱監視器", "通報收容所／動保處", "還沒開始找"] },
       ...ART_FIELDS,
