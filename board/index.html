@@ -660,8 +660,8 @@ const ldEntries=()=>all("ledger");
 function xferList(st,m){
   const W=ldMonthWant(m,st,hbSavedBefore(m,st)),L=[];
   if(W.shared)L.push({k:"shared",name:"轉進"+acctName(st,"shared"),amt:W.shared});
-  const g={};st.debts.filter(debtActive).forEach(d=>{const v=debtMonthly(d)&&(!d.at||m>=d.at.slice(0,7))?Math.min(debtMonthly(d),debtLeft(st,d,m+"-01")):0;if(!v)return;const c=String(d.name||"還款").trim().split(/\s+/)[0];(g[c]=g[c]||{amt:0,n:[]}).amt+=v;g[c].n.push(d.name||"")});
-  Object.entries(g).forEach(([c,x])=>L.push({k:"debt:"+c,name:"繳 "+c+" 卡費",amt:x.amt,note:x.n.join("、")}));
+  const g={};st.debts.filter(debtActive).forEach(d=>{const v=debtMonthly(d)&&(!d.at||m>=d.at.slice(0,7))?Math.min(debtMonthly(d),debtLeft(st,d,m+"-01")):0;if(!v)return;const c=String(d.name||"還款").trim().split(/\s+/)[0];(g[c]=g[c]||{amt:0,n:[],day:0}).amt+=v;g[c].n.push(d.name||"");if(N(d.day)&&(!g[c].day||N(d.day)<g[c].day))g[c].day=N(d.day)});
+  Object.entries(g).forEach(([c,x])=>L.push({k:"debt:"+c,name:"繳 "+c+" 卡費",amt:x.amt,note:(x.day?`${x.day} 號前・`:"")+x.n.join("、")}));
   if(N(st.lifeXfer)||W.together+W.solo)L.push({k:"life",name:"轉進"+acctName(st,"life")+"（飯錢）",amt:N(st.lifeXfer)||W.together+W.solo});
   return L;
 }
@@ -891,7 +891,7 @@ function ldImportModal(){
     if("xferFree" in pick&&!okNum(pick.xferFree))delete pick.xferFree;
     if("xferExtra" in pick)pick.xferExtra={...(ldSet().xferExtra||{}),...Object.fromEntries(Object.entries(pick.xferExtra&&typeof pick.xferExtra==="object"?pick.xferExtra:{}).filter(([k,v])=>/^\d{4}-\d{2}$/.test(k)&&okNum(v)))};
     if("hbLog" in pick)pick.hbLog={...(ldSet().hbLog||{}),...cleanMap(pick.hbLog,/^\d{4}-\d{2}$/)};
-    const clean=a=>Array.isArray(a)?a.filter(x=>x&&typeof x==="object").slice(0,20).map(x=>Object.fromEntries(Object.entries(x).filter(([k,v])=>["id","name","total","at","monthly","periods","startInc","started"].includes(k)&&(typeof v==="number"||typeof v==="string"||typeof v==="boolean")).map(([k,v])=>[k,typeof v==="string"?v.slice(0,40):v]))):[];
+    const clean=a=>Array.isArray(a)?a.filter(x=>x&&typeof x==="object").slice(0,20).map(x=>Object.fromEntries(Object.entries(x).filter(([k,v])=>["id","name","total","at","monthly","periods","startInc","started","day"].includes(k)&&(typeof v==="number"||typeof v==="string"||typeof v==="boolean")).map(([k,v])=>[k,typeof v==="string"?v.slice(0,40):v]))):[];
     if(pick.debts)pick.debts=clean(pick.debts).map((d,i)=>({...d,id:d.id||"d"+uid()+i}));
     if(pick.fixed)pick.fixed=clean(pick.fixed).map((d,i)=>({...d,id:d.id||"f"+uid()+i}));
     if(pick.acct)pick.acct=Object.fromEntries(Object.entries(pick.acct).filter(([k,v])=>ACCTS.some(a=>a[0]===k)&&typeof v==="string").map(([k,v])=>[k,v.slice(0,20)]));
@@ -1707,7 +1707,7 @@ function schedPlan(rows){
 const wdTxt=x=>x[4]==="daily"?"每天":x[4]==="weekly"?"每週"+x[5].map(i=>WK[i]).join("、"):mds(x[0]);
 const SCHED_V=43;
 /* 頁面版本：改頁面（例如記帳）用這個，不會重跑排程 */
-const PAGE_V=64;
+const PAGE_V=65;
 let SCHED_KEEP=null;
 const isOldReels=p=>!p.type&&p.repeat&&/拍\s*reels/i.test(p.title||"")&&p.from!=="新固定排程";
 let autoBusy=false,autoDone=false;
