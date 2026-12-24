@@ -639,7 +639,9 @@ const dflt=(v,d)=>v===undefined?d:v;
 function ldSet(){const x=items.get(LDSET_ID)||{};return{bizPct:dflt(x.bizPct,15),taxPct:dflt(x.taxPct,10),shared:dflt(x.shared,0),sharedFrom:dflt(x.sharedFrom,""),
   together:dflt(x.together,0),soloWeek:dflt(x.soloWeek,0),wallet:dflt(x.wallet,1000),hongbaoGoal:dflt(x.hongbaoGoal,0),hongbaoBy:dflt(x.hongbaoBy,""),filialOn:!!x.filialOn,filial:dflt(x.filial,0),skipBk:x.skipBk||{},filled:!!x.v2,cash:x.cash||{},hbLog:x.hbLog||{},soloWk:x.soloWk||{},bankBal:x.bankBal||{},
   debts:Array.isArray(x.debts)?x.debts:(N(x.debtTotal)?[{id:"d1",name:"",total:N(x.debtTotal),at:x.debtAt||"",monthly:N(x.debtMonth)}]:[]),acct:x.acct||{},avg:dflt(x.avg,2300),fixed:Array.isArray(x.fixed)?x.fixed:[],bills:Array.isArray(x.bills)?x.bills:[]}}
-const acctName=(st,k)=>{const d=ACCTS.find(a=>a[0]===k);const nm=(st.acct||{})[k];return nm?`${d?d[1]:k}（${nm}）`:(d?d[1]:k)};
+const ACCT_FB={debt:"work",save:"work"};
+const acctReal=(st,k)=>!(st.acct||{})[k]&&ACCT_FB[k]&&(st.acct||{})[ACCT_FB[k]]?ACCT_FB[k]:k;
+const acctName=(st,k)=>{k=acctReal(st,k);const d=ACCTS.find(a=>a[0]===k);const nm=(st.acct||{})[k];return nm?`${d?d[1]:k}（${nm}）`:(d?d[1]:k)};
 // 還款：從記下總額那天起，記成「還款」的支出都會扣掉
 // 每一筆還款各自算；沒選哪一筆的還款算在第一筆
 const debtOf=(e,st)=>(st.debts.find(d=>d.id===e.debtId)||st.debts.find(d=>!(N(d.startInc)>0&&!d.started))||st.debts[0]||{}).id;
@@ -739,7 +741,7 @@ function rLedger(){
     .concat(W.bill?[["繳帳單",A.bill,st.bills.filter(b=>billMonth(b)===m).map(b=>b.name).join("、")]]:[])
     .concat(DL.length?[["還款",A.debt,dRemain?DL.filter(d=>d.left&&d.mo).map(d=>d.nm+" "+money(Math.min(d.mo,d.left))).join("＋")||"每月金額還沒填":"都還清了"]]:[])
     .concat(st.fixed.length?[["固定支出",A.fixed,st.fixed.map(f=>f.name).join("、")]]:[])
-    .concat([["轉進"+AN("life"),A.together+A.solo,"飯錢：一起吃 "+money(A.together)+"＋自己吃 "+money(A.solo)],["轉進"+AN("save"),A.hongbao+A.save,"紅包基金 "+money(A.hongbao)+"＋存款 "+money(A.save)]]);
+    .concat([["轉進"+AN("life"),A.together+A.solo,"飯錢：一起吃 "+money(A.together)+"＋自己吃 "+money(A.solo)],[(acctReal(st,"save")==="save"?"轉進":"留在")+AN("save"),A.hongbao+A.save,"紅包基金 "+money(A.hongbao)+"＋存款 "+money(A.save)]]);
   const byDay={};r.E.slice().sort((a,b)=>(b.date||"")<(a.date||"")?-1:(b.date||"")>(a.date||"")?1:(b.createdAt||0)-(a.createdAt||0)).forEach(e=>{(byDay[e.date]=byDay[e.date]||[]).push(e)});
   const list=Object.keys(byDay).map(d=>`<div class="ldday">${md(d)} 星期${WK[pd(d).getDay()]}</div>`+byDay[d].map(e=>{const bn=(BUCKETS.find(b=>b[0]===bkOf(e))||[])[1];
     return `<div class="ldrow" data-ldedit="${e.id}"><div><div class="tt">${e.io==="in"?"收入・"+esc(e.source||"其他"):"支出・"+esc(bn)}</div>${e.note?`<div class="meta">${esc(e.note)}</div>`:""}</div><div class="amt ${e.io==="in"?"in":""}">${e.io==="in"?"+":"−"}${money(e.amount)}${e.bookingId&&e.io==="in"?`<div class="small muted" style="font-weight:400">後台已算，不重複</div>`:""}</div></div>`}).join("")).join("");
@@ -773,7 +775,7 @@ function rLedger(){
       ${st.debts.length?`<div class="card"><div class="muted small">還款還剩（${DL.length} 筆${PL.length?`，另有 ${PL.length} 筆先暫停`:""}）</div>
         <div class="big">${dRemain?money(dRemain):"都還清了"}</div>
         ${DL.map(d=>`<div class="bkrow"><div class="bh"><b>${esc(d.nm)}</b><span class="left">${d.left?"剩 "+money(d.left):"還清了"}</span></div>
-          <div class="bn">${d.left?(d.mo?`每期 ${money(Math.min(d.mo,d.left))}・${d.pLeft?`剩 ${d.pLeft} 期`:`大約再 ${d.months} 個月還完`}`:"每期要還多少還沒填"):"這個帳戶之後可以當存款用"}・總額 ${money(d.total)}</div>
+          <div class="bn">${d.left?(d.mo?`每期 ${money(Math.min(d.mo,d.left))}・${d.pLeft?`剩 ${d.pLeft} 期`:`大約再 ${d.months} 個月還完`}`:"每期要還多少還沒填"):"還清了"}・總額 ${money(d.total)}</div>
           <div class="bar"><i style="width:${N(d.total)?Math.max(0,Math.min(100,Math.round((N(d.total)-d.left)/N(d.total)*100))):0}%;background:#8d6e63"></i></div>
           ${d.left?`<button class="sm" style="margin-top:6px" data-act="ldNew" data-io="out" data-b="debt" data-debt="${esc(d.id)}" data-amt="${Math.min(d.mo,d.left)||""}">＋ 記一筆還款</button>`:""}</div>`).join("")}
         ${PL.map(d=>{const ok=r.inc>=N(d.startInc)&&m===tm;return `<div class="bkrow"><div class="bh"><b>${esc(d.name||"之後再還")}</b><span class="left">${money(d.total)}</span></div>
@@ -782,9 +784,12 @@ function rLedger(){
             :`<div class="small muted">這個月收入 ${money(r.inc)}，還差 ${money(Math.max(N(d.startInc)-r.inc,0))}</div>`}</div>`}).join("")}
         <div class="ldbtns" style="margin-top:10px"><button class="sm" data-act="ldDebts">改還款</button></div></div>`
       :`<div class="card"><div class="muted small">還款</div><div class="small muted" style="margin:6px 0 10px">有分期或欠款，可以放在這裡，看還剩多少、幾個月還完。</div><button class="sm pri" data-act="ldDebts">＋ 加還款</button></div>`}
-      ${(()=>{const L=ldAcctList(st);const tot=L.reduce((x,[k])=>x+N((st.bankBal[k]||{}).amt),0);const any=L.some(([k])=>st.bankBal[k]&&st.bankBal[k].amt!==undefined);
-        return `<div class="card"><div class="muted small">帳戶餘額</div><div class="big">${any?money(tot):"還沒填"}</div>
-        ${L.map(([k,lab])=>{const b=st.bankBal[k];return `<div class="bkrow"><div class="bh"><b>${esc(lab)}</b><span class="left">${b&&b.amt!==undefined?money(b.amt):"還沒填"}</span></div><div class="bn">${b&&b.at?`${mds(b.at)} 記的`:"按「更新」填現在的餘額"}</div></div>`}).join("")}
+      ${(()=>{const L=ldAcctList(st);const free=([k])=>!(st.bankBal[k]||{}).locked;const tot=L.filter(free).reduce((x,[k])=>x+N((st.bankBal[k]||{}).amt),0);const any=L.some(([k])=>st.bankBal[k]&&st.bankBal[k].amt!==undefined);
+        const cashT=["mine","pouch"].reduce((x,k)=>x+N((st.cash[k]||{}).amt),0),saveAcc=rNow.bal.save;
+        return `<div class="card"><div class="muted small">帳戶裡可以用的錢</div><div class="big">${any?money(tot):"還沒填"}</div>
+        ${cashT?`<div class="small muted">加上錢包和小錢包的現金 ${money(cashT)}，一共 ${money(tot+cashT)}</div>`:""}
+        ${L.map(([k,lab])=>{const b=st.bankBal[k];return `<div class="bkrow"><div class="bh"><b>${esc(lab)}</b><span class="left">${b&&b.amt!==undefined?money(b.amt):"還沒填"}</span></div><div class="bn">${b&&b.locked?`<b>${esc(b.note||"不能動")}</b>・不算進可以用的錢・`:""}${b&&b.at?`${mds(b.at)} 記的`:"按「更新」填現在的餘額"}</div></div>`}).join("")}
+        ${acctReal(st,"save")!=="save"&&saveAcc>0?`<div class="small muted" style="margin-top:6px">照規劃，存款累積 ${money(saveAcc)}，放在${esc(acctName(st,"save"))}</div>`:""}
         <div class="ldbtns" style="margin-top:10px"><button class="sm pri" data-act="ldBank">更新</button></div></div>`})()}
     </div>
     <div class="grid g2">
@@ -856,7 +861,7 @@ function ldImportModal(){
     if("filialOn" in pick)pick.filialOn=!!pick.filialOn;
     const cleanMap=(o,re)=>Object.fromEntries(Object.entries(o&&typeof o==="object"?o:{}).filter(([k,v])=>re.test(k)&&okNum(v)).slice(0,60));
     if("soloWk" in pick)pick.soloWk={...(ldSet().soloWk||{}),...cleanMap(pick.soloWk,/^\d{4}-\d{2}-\d{2}$/)};
-    if("bankBal" in pick){const o={...(ldSet().bankBal||{})};for(const[k,x]of Object.entries(pick.bankBal&&typeof pick.bankBal==="object"?pick.bankBal:{}))if(ACCTS.some(a=>a[0]===k)&&x&&typeof x.amt==="number"&&isFinite(x.amt))o[k]={amt:Math.round(x.amt),at:String(x.at||today()).slice(0,10)};pick.bankBal=o}
+    if("bankBal" in pick){const o={...(ldSet().bankBal||{})};for(const[k,x]of Object.entries(pick.bankBal&&typeof pick.bankBal==="object"?pick.bankBal:{}))if(ACCTS.some(a=>a[0]===k)&&x&&typeof x.amt==="number"&&isFinite(x.amt)){o[k]={amt:Math.round(x.amt),at:String(x.at||today()).slice(0,10)};if(x.locked){o[k].locked=true;if(typeof x.note==="string")o[k].note=x.note.slice(0,30)}};pick.bankBal=o}
     if("bills" in pick){const ok=new Set(st0bills().map(b=>b.id));const L=(Array.isArray(pick.bills)?pick.bills:[]).filter(x=>x&&typeof x==="object").slice(0,20).map((x,i)=>({id:String(x.id||"b"+uid()+i).slice(0,20),name:String(x.name||"帳單").slice(0,30),amount:okNum(x.amount)&&x.amount!==""?Math.round(x.amount):0,due:String(x.due||"").slice(0,10),acct:ACCTS.some(a=>a[0]===x.acct)?x.acct:"life",from:String(x.from||today().slice(0,7)).slice(0,7)}));
       pick.bills=st0bills().concat(L.filter(b=>!ok.has(b.id)))}
     if("hbLog" in pick)pick.hbLog={...(ldSet().hbLog||{}),...cleanMap(pick.hbLog,/^\d{4}-\d{2}$/)};
@@ -902,10 +907,13 @@ function ldBankModal(){
   const st=ldSet(),L=ldAcctList(st);
   openModal(`<h3>帳戶餘額</h3><form class="form" id="mf">
     <p class="small muted" style="margin:0">打開銀行 App，填現在的餘額。沒變的空著就好。</p>
-    ${L.map(([k,lab])=>`<label>${esc(lab)}（NT$）<input name="b_${k}" type="number" inputmode="numeric" step="1" value="${esc((st.bankBal[k]||{}).amt??"")}"></label>`).join("")}
+    ${L.map(([k,lab])=>{const b=st.bankBal[k]||{};return `<label>${esc(lab)}（NT$）<input name="b_${k}" type="number" inputmode="numeric" step="1" value="${esc(b.amt??"")}"></label>
+      <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:-4px"><input type="checkbox" name="l_${k}" ${b.locked?"checked":""} style="width:auto;min-height:0"> 這個帳戶的錢不能動（不算進可以用的錢）</label>`}).join("")}
     <div class="mfoot"><button type="button" data-act="close">取消</button><button class="pri" type="submit">儲存</button></div></form>`);
   $("#mf").onsubmit=ev=>{ev.preventDefault();const now=today(),cur=items.get(LDSET_ID)||{kind:"ledgerset",id:LDSET_ID,createdAt:Date.now()};const old={...(cur.bankBal||{})};
-    for(const[k]of L){const v=val("b_"+k);if(v==="")continue;const n=Math.round(Number(v));if(!isFinite(n))continue;if(!(old[k]&&old[k].amt===n))old[k]={amt:n,at:now}}
+    for(const[k]of L){const lk=!!$("#mf").querySelector(`[name="l_${k}"]`).checked;const v=val("b_"+k);const o=old[k]?{...old[k]}:null;
+      if(v!==""){const n=Math.round(Number(v));if(isFinite(n)&&!(o&&o.amt===n)){old[k]={...(o||{}),amt:n,at:now};}}
+      if(old[k]){old[k]={...old[k],locked:lk};if(!lk)delete old[k].note}}
     put({...cur,kind:"ledgerset",id:LDSET_ID,bankBal:JSON.parse(JSON.stringify(old))});closeModal();render(true);toast("記好了")};
 }
 function ldBillModal(id){
@@ -1671,7 +1679,7 @@ function schedPlan(rows){
 const wdTxt=x=>x[4]==="daily"?"每天":x[4]==="weekly"?"每週"+x[5].map(i=>WK[i]).join("、"):mds(x[0]);
 const SCHED_V=43;
 /* 頁面版本：改頁面（例如記帳）用這個，不會重跑排程 */
-const PAGE_V=58;
+const PAGE_V=59;
 let SCHED_KEEP=null;
 const isOldReels=p=>!p.type&&p.repeat&&/拍\s*reels/i.test(p.title||"")&&p.from!=="新固定排程";
 let autoBusy=false,autoDone=false;
@@ -1863,7 +1871,7 @@ async function firebase(){
   if(F)return F;
   const T=new Date();const p2=n=>String(n).padStart(2,"0");const D=o=>{const d=new Date(T);d.setDate(d.getDate()+o);return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())};
   const store={bookings:new Map([["b1",{customerName:"小美",pet:"Kumo",service:"一般溝通 30 分鐘",date:D(-3),time:"19:00",status:"done",total:2380,deposit:0,depositPaid:false,balancePaid:true,paidAt:D(-3)}],["b2",{customerName:"阿哲",pet:"八寶粥",service:"溝通＋似顏繪套組",date:D(-1),time:"20:00",status:"done",total:3680,deposit:1000,depositPaid:true,balancePaid:false}]]),
-    plans:new Map([["ledger_settings",{type:"ledgerset",data:{v2:true,bizPct:15,taxPct:0,shared:9000,sharedFrom:"2027-01",together:2000,soloWeek:800,avg:2000,debts:[{id:"d1",name:"乙銀行分期",total:3000,at:D(0),periods:3},{id:"d9",name:"之後再還",total:100000,at:D(0),monthly:5000,periods:20,startInc:9000}],fixed:[{id:"f1",name:"測試會費",monthly:0}],hongbaoGoal:6000,hongbaoBy:"2027-02-06",soloWk:{"2026-12-20":200},acct:{work:"甲銀行",life:"乙銀行",shared:"丙銀行",debt:"丁銀行"},bankBal:{work:{amt:12000,at:"2026-12-24"},life:{amt:1500,at:"2026-12-24"}},bills:[{id:"b1",name:"測試信用卡",amount:2000,due:"2027-01-06",acct:"life",from:"2026-12"}]}}],
+    plans:new Map([["ledger_settings",{type:"ledgerset",data:{v2:true,bizPct:15,taxPct:0,shared:9000,sharedFrom:"2027-01",together:2000,soloWeek:800,avg:2000,debts:[{id:"d1",name:"乙銀行分期",total:3000,at:D(0),periods:3},{id:"d9",name:"之後再還",total:100000,at:D(0),monthly:5000,periods:20,startInc:9000}],fixed:[{id:"f1",name:"測試會費",monthly:0}],hongbaoGoal:6000,hongbaoBy:"2027-02-06",soloWk:{"2026-12-20":200},acct:{work:"甲銀行",life:"乙銀行",shared:"丙銀行"},cash:{mine:{amt:50,at:"2026-12-24"}},bankBal:{work:{amt:12000,at:"2026-12-24"},life:{amt:1500,at:"2026-12-24"},shared:{amt:5000,at:"2026-12-24",locked:true,note:"測試：預存的錢，不能動"}},bills:[{id:"b1",name:"測試信用卡",amount:2000,due:"2027-01-06",acct:"life",from:"2026-12"}]}}],
       ["l1",{type:"ledger",data:{io:"in",date:D(-10),amount:3080,source:"溝通",note:"Luna 的客人"}}],["l2",{type:"ledger",data:{io:"in",date:D(-6),amount:4500,source:"似顏繪",note:"兩幅"}}],
       ["l3",{type:"ledger",data:{io:"out",date:D(0),amount:1000,bucket:"together",note:"放進小錢包（我出的那份）"}}],["l4",{type:"ledger",data:{io:"out",date:D(-2),amount:650,bucket:"biz",note:"畫框"}}],["l6",{type:"ledger",data:{io:"out",date:D(0),amount:120,bucket:"solo",note:""}}],["l7",{type:"ledger",data:{io:"out",date:D(-1),amount:2000,bucket:"debt",note:""}}],["l5",{type:"ledger",data:{io:"out",date:D(-1),amount:600,bucket:"hongbao",note:"紅包"}}],
       ["meta_sched_v",{type:"meta",data:{v:99,genTo:"2099-01-01"}}],["meta_backup_1224",{type:"meta",data:{count:0,items:[]}}],["meta_sched_1218",{type:"meta",data:{}}]]),arts:new Map(),settings:new Map(),taken:new Map()};
