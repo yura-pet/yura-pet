@@ -153,6 +153,31 @@ details summary{cursor:pointer;color:var(--soft);padding:8px 0;min-height:44px;d
 .toast.show{opacity:1}
 .syncnote{font-size:13px;color:var(--soft)}
 .view{display:none}.view.on{display:block}
+/* 記帳 */
+.seg{display:flex;gap:6px;background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:5px;margin-bottom:14px;width:fit-content;max-width:100%}
+.seg button{min-height:40px;border:0;background:transparent;color:var(--deep);font-weight:700;padding:0 18px}
+.seg button.on{background:var(--accent);color:#fff}
+.ldbtns{display:flex;gap:8px;flex-wrap:wrap}
+.ldbtns button{flex:1 1 auto}
+.bkrow{padding:12px 2px;border-bottom:1px solid var(--line)}
+.bkrow:last-child{border-bottom:0}
+.bkrow .bh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.bkrow .bh b{font-size:16px}
+.bkrow .left{font-weight:700;font-variant-numeric:tabular-nums;font-size:18px}
+.bkrow .left.neg{color:var(--red)}
+.bkrow .bn{font-size:13px;color:var(--soft);font-variant-numeric:tabular-nums;margin:2px 0 6px}
+.bkrow .bar{height:10px}
+.bkrow .bar i.over{background:var(--red)}
+.ldrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:11px 4px;border-bottom:1px solid var(--line);cursor:pointer;align-items:center}
+.ldrow:last-child{border-bottom:0}
+.ldrow .amt{font-weight:700;font-variant-numeric:tabular-nums;text-align:end}
+.ldrow .amt.in{color:var(--ok)}
+.ldday{font-size:13px;color:var(--soft);margin:10px 0 0;font-weight:700}
+.ldsum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:6px 0 4px}
+.ldsum div{background:var(--glass2);border:1px solid var(--line);border-radius:16px;padding:10px 12px}
+.ldsum small{display:block;color:var(--soft);font-size:13px}
+.ldsum b{font-size:20px;font-variant-numeric:tabular-nums}
+.hint{border-radius:16px;padding:12px 14px;background:light-dark(#fff0c2,#5b4710);margin-bottom:12px}
 /* ===== 網站版：登入、後台資料、可約時段、案例 ===== */
 .hidden{display:none!important}
 .login{min-height:100vh;display:grid;place-items:center;padding:24px 16px}
@@ -329,6 +354,9 @@ details summary{cursor:pointer;color:var(--soft);padding:8px 0;min-height:44px;d
   <section class="view" id="v-cases"><div class="grid" id="caseBox"></div></section>
 
   <section class="view" id="v-money">
+    <div class="seg" role="tablist"><button type="button" data-act="mTab" data-v="ledger" id="segLedger">記帳</button><button type="button" data-act="mTab" data-v="recv" id="segRecv">待收款</button></div>
+    <div id="ledgerBox"></div>
+    <div id="recvBox">
     <div class="grid g2">
       <div class="card">
         <div class="muted small">還沒到帳的總額</div>
@@ -341,6 +369,7 @@ details summary{cursor:pointer;color:var(--soft);padding:8px 0;min-height:44px;d
       <h2>待收款 <button class="sm pri" data-act="newRecv">＋ 新增款項</button></h2>
       <div id="recvList"></div>
       <details style="margin-top:8px"><summary id="paidSum">已結清</summary><div id="paidList"></div></details>
+    </div>
     </div>
   </section>
 </main>
@@ -365,7 +394,7 @@ const VIEWS=[
  ["category","分類",'<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>'],
  ["board","看板",'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'],
  ["cases","案例",'<circle cx="12" cy="15.5" r="3.6"/><circle cx="5.5" cy="10" r="1.9"/><circle cx="9.5" cy="5.8" r="1.9"/><circle cx="14.5" cy="5.8" r="1.9"/><circle cx="18.5" cy="10" r="1.9"/>'],
- ["money","待收款",'<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18"/><circle cx="16" cy="14.5" r="1.5"/>']
+ ["money","記帳",'<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18"/><circle cx="16" cy="14.5" r="1.5"/>']
 ];
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -519,7 +548,7 @@ function rHome(){
   $("#fgList").innerHTML=fg.filter(x=>x.date!==t).map(x=>taskRow(x,{showDate:true})).join("")+(fg.some(x=>x.date===t)?`<div class="small muted" style="padding:6px 4px">今天的也在下方「今天的安排」裡標出來了</div>`:"");
   // alerts
   const al=alertsRecv();const und=all("recv").filter(r=>!r.paid&&!r.expectDate&&!recvState(r).length);
-  $("#homeAlerts").innerHTML=al.length?`<div class="card" style="margin-bottom:16px"><h2>收款提醒 <button class="sm" data-nav="money">看待收款</button></h2>${al.map(r=>`<div class="alert"><b>${esc(r.who||"未填對象")}｜${esc(r.item||"")}</b> ${money(r.amount)}<div class="small">${recvState(r).map(s=>esc(s.txt)).join("・")}</div></div>`).join("")}${und.length?`<div class="small muted">另有 ${und.length} 筆日期未定</div>`:""}</div>`:"";
+  $("#homeAlerts").innerHTML=al.length?`<div class="card" style="margin-bottom:16px"><h2>收款提醒 <button class="sm" data-act="goRecv">看待收款</button></h2>${al.map(r=>`<div class="alert"><b>${esc(r.who||"未填對象")}｜${esc(r.item||"")}</b> ${money(r.amount)}<div class="small">${recvState(r).map(s=>esc(s.txt)).join("・")}</div></div>`).join("")}${und.length?`<div class="small muted">另有 ${und.length} 筆日期未定</div>`:""}</div>`:"";
   // week
   const d0=new Date();const dow=(d0.getDay()+6)%7;const mon=addDays(t,-dow);
   let tot=0,dn=0;
@@ -584,7 +613,136 @@ function rCat(){
     ${open.length>8?`<div class="small muted">還有 ${open.length-8} 件，可以到行事曆看</div>`:""}
     <button class="sm" style="margin-top:8px" data-act="newTask" data-cat="${c}">＋ 新增${c}</button></div>`}).join("");
 }
+/* ---------- 記帳：每筆收入照比例分進五個桶 ---------- */
+const BUCKETS=[
+ ["biz","事業支出","var(--c3)","工作帳戶","pct"],
+ ["tax","稅和預備金","var(--c2)","工作帳戶","pct"],
+ ["filial","孝親費","var(--c5)","給爸媽","month"],
+ ["food","每週飯錢（現金）","var(--c6)","現金","week"],
+ ["shared","共同帳戶（家用和生活）","var(--c4)","共同帳戶","month"],
+ ["hongbao","紅包基金","#e07a5f","存款帳戶","month"],
+ ["save","存款","var(--c1)","存款帳戶","rest"]];
+const OUTB=BUCKETS.map(b=>b[0]);
+const LD_ORDER=["filial","food","shared","hongbao"];
+const sMoney=n=>n<0?"不夠 "+money(-n):money(n);
+const SOURCES=["溝通","似顏繪","其他"];
+let moneyTab="ledger",ldMonth=today().slice(0,7);
+const LDSET_ID="ledger_settings";
+const nz=v=>v===undefined||v===""?null:v;
+function ldSet(){const x=items.get(LDSET_ID)||{};return{bizPct:x.bizPct??15,taxPct:x.taxPct??10,shared:nz(x.shared),foodWeek:nz(x.foodWeek),filial:x.filial===undefined?2000:nz(x.filial),hongbao:x.hongbao===undefined?1000:nz(x.hongbao),skipBk:x.skipBk||{}}}
+const ldEntries=()=>all("ledger");
+const mAdd=(m,n)=>{const[y,mm]=m.split("-").map(Number);const d=new Date(y,mm-1+n,1);return d.getFullYear()+"-"+pad(d.getMonth()+1)};
+const mLabel=m=>{const[y,mm]=m.split("-").map(Number);return y+"年"+mm+"月"};
+const mondays=m=>{const[y,mm]=m.split("-").map(Number);let n=0;for(let d=new Date(y,mm-1,1);d.getMonth()===mm-1;d.setDate(d.getDate()+1))if(d.getDay()===1)n++;return n};
+const bkOf=e=>OUTB.includes(e.bucket)?e.bucket:"shared";
+function ldWant(st,m){return{shared:Number(st.shared||0),food:Number(st.foodWeek||0)*mondays(m),filial:Number(st.filial||0),hongbao:Number(st.hongbao||0)}}
+function ldMonthCalc(m,st){
+  const E=ldEntries().filter(e=>(e.date||"").slice(0,7)===m);
+  const inc=E.filter(e=>e.io==="in").reduce((a,e)=>a+Number(e.amount||0),0);
+  const biz=Math.round(inc*st.bizPct/100),tax=Math.round(inc*st.taxPct/100);
+  let rest=Math.max(inc-biz-tax,0);
+  const want=ldWant(st,m),alloc={biz,tax},short={};
+  // 剩下的照順序補：孝親費 → 飯錢 → 共同帳戶 → 紅包基金，最後全部進存款
+  for(const k of LD_ORDER){const g=Math.min(want[k],rest);alloc[k]=g;rest-=g;short[k]=want[k]-g}
+  alloc.save=rest;
+  const spent={};OUTB.forEach(k=>spent[k]=0);
+  E.filter(e=>e.io==="out").forEach(e=>{spent[bkOf(e)]+=Number(e.amount||0)});
+  return{E,inc,out:Object.values(spent).reduce((a,b)=>a+b,0),alloc,spent,short,want};
+}
+function ldCumulative(m,st){
+  const ms=[...new Set(ldEntries().map(e=>(e.date||"").slice(0,7)).filter(x=>x&&x<=m))];
+  const c={};OUTB.forEach(k=>c[k]=0);
+  ms.forEach(x=>{const r=ldMonthCalc(x,st);for(const k in c)c[k]+=r.alloc[k]-r.spent[k]});
+  return c;
+}
+function weekFood(st){
+  const t=today(),dw=(pd(t).getDay()+6)%7,a=addDays(t,-dw),b=addDays(a,6);
+  const sp=ldEntries().filter(e=>e.io==="out"&&e.bucket==="food"&&e.date>=a&&e.date<=b).reduce((x,e)=>x+Number(e.amount||0),0);
+  return{a,b,sp,week:st.foodWeek===null?null:Number(st.foodWeek)};
+}
+function bkReceived(b){const tot=Number(b.total);if(b.total===null||b.total===undefined||b.total===""||isNaN(tot))return 0;const dep=Number(b.deposit||0)||0;const bal=Math.max(tot-dep,0);return (b.depositPaid?dep:0)+(b.balancePaid?bal:0)}
+function ldBookings(m,st){
+  const rec={};ldEntries().forEach(e=>{if(e.bookingId)rec[e.bookingId]=(rec[e.bookingId]||0)+Number(e.amount||0)});
+  return BOOK.filter(b=>!b.deletedAt&&b.status!=="cancelled"&&!st.skipBk[b.id]).map(b=>{const got=bkReceived(b);const left=got-(rec[b.id]||0);const d=(typeof b.paidAt==="string"&&/^\d{4}-\d{2}-\d{2}/.test(b.paidAt)?b.paidAt.slice(0,10):b.date)||"";return{b,left,d}})
+    .filter(x=>x.left>0&&x.d.slice(0,7)===m).sort((a,b)=>a.d<b.d?-1:1);
+}
+const bkSource=b=>{const sv=String(b.service||"");return /似顏繪/.test(sv)&&!/溝通|套組/.test(sv)?"似顏繪":"溝通"};
+function rLedger(){
+  const st=ldSet(),m=ldMonth,r=ldMonthCalc(m,st),cum=ldCumulative(m,st),bks=ldBookings(m,st),wf=weekFood(st);
+  const missing=[st.shared===null?"共同帳戶每月金額":"",st.foodWeek===null?"每週飯錢":""].filter(Boolean);
+  const rows=BUCKETS.map(([k,n,col,acc,typ])=>{const a=r.alloc[k],sp=r.spent[k],left=a-sp;
+    const pct=a?Math.min(100,Math.round(sp/a*100)):(sp?100:0);
+    const setv=k==="food"?st.foodWeek:st[k];
+    const note=typ==="pct"?`收入的 ${k==="biz"?st.bizPct:st.taxPct}%`:typ==="rest"?"分完剩下的":
+      (setv===null?"金額還沒填":(k==="food"?`每週 ${money(setv)}，這個月 ${mondays(m)} 週`:`每月 ${money(setv)}`)+(r.short[k]>0&&r.inc?`，還差 ${money(r.short[k])}`:""));
+    return `<div class="bkrow"><div class="bh"><b><span class="dot" style="background:${col}"></span> ${n}</b><span class="left ${left<0?"neg":""}">${left<0?"超支 "+money(-left):"剩 "+money(left)}</span></div>
+      <div class="bn">${esc(acc)}・分到 ${money(a)}・花了 ${money(sp)}・${esc(note)}</div><div class="bar"><i class="${sp>a?"over":""}" style="width:${pct}%;${sp>a?"":"background:"+col}"></i></div></div>`}).join("");
+  const A=r.alloc;
+  const moves=[["留在工作帳戶",A.biz+A.tax,"事業支出＋預備金"],["給孝親費",A.filial,""],["領現金當飯錢",A.food,st.foodWeek?`每週領 ${money(st.foodWeek)}`:""],["轉到共同帳戶",A.shared,"家用和生活"],["轉到存款帳戶",A.hongbao+A.save,`紅包基金 ${money(A.hongbao)}＋存款 ${money(A.save)}`]];
+  const byDay={};r.E.slice().sort((a,b)=>(b.date||"")<(a.date||"")?-1:(b.date||"")>(a.date||"")?1:(b.createdAt||0)-(a.createdAt||0)).forEach(e=>{(byDay[e.date]=byDay[e.date]||[]).push(e)});
+  const list=Object.keys(byDay).map(d=>`<div class="ldday">${md(d)} 星期${WK[pd(d).getDay()]}</div>`+byDay[d].map(e=>{const bn=(BUCKETS.find(b=>b[0]===bkOf(e))||[])[1];
+    return `<div class="ldrow" data-ldedit="${e.id}"><div><div class="tt">${e.io==="in"?"收入・"+esc(e.source||"其他"):"支出・"+esc(bn)}</div>${e.note?`<div class="meta">${esc(e.note)}</div>`:""}</div><div class="amt ${e.io==="in"?"in":""}">${e.io==="in"?"+":"−"}${money(e.amount)}</div></div>`}).join("")).join("");
+  const wl=wf.week===null?null:wf.week-wf.sp;
+  $("#ledgerBox").innerHTML=`
+    ${missing.length?`<div class="hint"><b>還有金額要填：${missing.join("、")}</b><div class="small">填好之後，每筆收入才會照順序分好。孝親費先填 NT$2,000、紅包基金先填 NT$1,000，都能改。</div><button class="sm pri" style="margin-top:8px" data-act="ldSet">填金額</button></div>`:""}
+    <div class="grid g2" style="margin-bottom:16px">
+      <div class="card"><div class="muted small">這週飯錢還剩（${mds(wf.a)}–${mds(wf.b)}）</div>
+        <div class="big ${wl!==null&&wl<0?"neg":""}" style="${wl!==null&&wl<0?"color:var(--red)":""}">${wl===null?"還沒設":wl<0?"超支 "+money(-wl):money(wl)}</div>
+        <div class="small muted">${wl===null?"填每週飯錢後，這裡會顯示這週還能花多少":`每週 ${money(wf.week)}，這週花了 ${money(wf.sp)}`}</div>
+        <div class="ldbtns" style="margin-top:10px"><button class="sm pri" data-act="ldNew" data-io="out" data-b="food">＋ 記飯錢</button></div></div>
+      <div class="card"><div class="muted small">紅包基金累積</div><div class="big" style="${cum.hongbao<0?"color:var(--red)":""}">${sMoney(cum.hongbao)}</div>
+        <div class="small muted">每月存 ${st.hongbao===null?"（還沒填）":money(st.hongbao)}・稅和預備金累積 ${sMoney(cum.tax)}・存款累積 ${sMoney(cum.save)}</div></div>
+    </div>
+    <div class="grid g2">
+      <div class="card">
+        <div class="calhead"><button class="sm" data-act="ldPrev" aria-label="上個月">‹</button><b>${mLabel(m)}</b><div class="row">${m!==today().slice(0,7)?`<button class="sm" data-act="ldNow">這個月</button>`:""}<button class="sm" data-act="ldNext" aria-label="下個月">›</button></div></div>
+        <div class="ldsum"><div><small>這個月收入</small><b>${money(r.inc)}</b></div><div><small>這個月支出</small><b>${money(r.out)}</b></div></div>
+        <div class="ldbtns" style="margin-top:10px"><button class="pri" data-act="ldNew" data-io="in">＋ 記收入</button><button class="pri" data-act="ldNew" data-io="out">＋ 記支出</button></div>
+        <h2 style="margin-top:18px">這個月的錢怎麼放</h2>
+        ${moves.map(([n,v,s])=>`<div class="rv"><div><div class="tt">${n}</div>${s?`<div class="meta">${esc(s)}</div>`:""}</div><div class="amt">${money(v)}</div></div>`).join("")}
+        <h2 style="margin-top:18px">每個桶 <button class="sm" data-act="ldSet">改比例和金額</button></h2>
+        ${rows}
+        <div class="small muted" style="margin-top:10px">分法：收入先留事業支出 ${st.bizPct}% 和稅和預備金 ${st.taxPct}%，剩下的照順序補孝親費、飯錢、共同帳戶、紅包基金，最後全部進存款。收入不夠的月份，排後面的會先不夠。</div>
+      </div>
+      <div class="grid" style="align-content:start">
+        ${bks.length?`<div class="card"><h2>後台已付款、還沒記的</h2><p class="small muted" style="margin:-4px 0 8px">按「記進來」會先打開表單，金額妳確認過再存。</p>${bks.map(x=>`<div class="rv"><div><div class="tt">${esc(x.b.customerName||"客人")}${x.b.pet?"・"+esc(x.b.pet):""}</div><div class="meta"><span>${mds(x.d)}</span><span>${esc(x.b.service||"")}</span></div></div><div class="amt">${money(x.left)}</div><div class="acts"><button class="sm pri" data-act="ldBk" data-id="${x.b.id}">記進來</button><button class="sm ghost" data-act="ldSkipBk" data-id="${x.b.id}">不用記</button></div></div>`).join("")}</div>`:""}
+        <div class="card"><h2>這個月的明細</h2>${list||`<div class="empty">這個月還沒有記帳。收到錢按「＋ 記收入」，花錢按「＋ 記支出」。</div>`}</div>
+      </div>
+    </div>`;
+}
+function ledgerModal(e){
+  const isNew=!items.has(e.id),isIn=e.io==="in";
+  openModal(`<h3>${isNew?(isIn?"記一筆收入":"記一筆支出"):(isIn?"這筆收入":"這筆支出")}</h3><form class="form" id="mf">
+    <div class="two"><label>日期<input type="date" name="date" value="${esc(e.date)}" required></label><label>金額（NT$）<input name="amount" type="number" inputmode="numeric" min="1" step="1" value="${esc(e.amount||"")}" required></label></div>
+    ${isIn?`<label>來源<select name="source">${SOURCES.map(x=>`<option ${x===(e.source||"溝通")?"selected":""}>${x}</option>`).join("")}</select></label>`
+      :`<label>從哪裡花的<select name="bucket">${BUCKETS.map(([k,n])=>`<option value="${k}" ${k===bkOf(e)?"selected":""}>${n}</option>`).join("")}</select></label>`}
+    <label>備註<input name="note" value="${esc(e.note||"")}" placeholder="${isIn?"例如：小美・Kumo 溝通":"例如：午餐、畫框、阿姨的紅包"}"></label>
+    <div class="mfoot">${!isNew?`<button type="button" class="ghost danger left" data-act="ldDel" data-id="${e.id}">刪除</button>`:""}<button type="button" data-act="close">取消</button><button class="pri" type="submit">儲存</button></div></form>`);
+  $("#mf").onsubmit=ev=>{ev.preventDefault();const amt=Math.round(Number(val("amount")));if(!(amt>0)){toast("金額要大於 0");return}
+    const n={...e,date:val("date"),amount:amt,note:val("note")};if(isIn)n.source=val("source");else n.bucket=val("bucket");
+    ldMonth=n.date.slice(0,7);put(n);closeModal();render(true);toast("記好了")};
+}
+function ldSetModal(){
+  const st=ldSet();const f=(n,l,v,ph)=>`<label>${l}<input name="${n}" type="number" inputmode="numeric" min="0" step="1" value="${esc(v??"")}" placeholder="${ph||"還沒填"}"></label>`;
+  openModal(`<h3>比例和金額</h3><form class="form" id="mf">
+    <p class="small muted" style="margin:0">收入先留事業支出和稅和預備金的比例在工作帳戶，剩下的照順序補孝親費、飯錢、共同帳戶、紅包基金，其餘都進存款。</p>
+    <div class="two"><label>事業支出（收入的 %）<input name="biz" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="${esc(st.bizPct)}" required></label><label>稅和預備金（收入的 %）<input name="tax" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="${esc(st.taxPct)}" required></label></div>
+    <div class="two">${f("filial","孝親費（每月 NT$）",st.filial)}${f("foodWeek","飯錢（每週 NT$，領現金）",st.foodWeek)}</div>
+    <div class="two">${f("shared","共同帳戶（每月 NT$）",st.shared)}${f("hongbao","紅包基金（每月存 NT$）",st.hongbao)}</div>
+    <div class="mfoot"><button type="button" data-act="close">取消</button><button class="pri" type="submit">儲存</button></div></form>`);
+  $("#mf").onsubmit=ev=>{ev.preventDefault();const b=Number(val("biz")),t=Number(val("tax"));
+    if(!(b>=0&&t>=0)||b+t>100){toast("兩個比例加起來不能超過 100%");return}
+    const num=v=>v===""?"":Math.max(0,Math.round(Number(v)));
+    const cur=items.get(LDSET_ID)||{kind:"ledgerset",id:LDSET_ID,createdAt:Date.now()};
+    put({...cur,kind:"ledgerset",id:LDSET_ID,bizPct:b,taxPct:t,shared:num(val("shared")),foodWeek:num(val("foodWeek")),filial:num(val("filial")),hongbao:num(val("hongbao"))});closeModal();render(true);toast("已儲存")};
+}
 function rMoney(){
+  $("#segLedger").classList.toggle("on",moneyTab==="ledger");$("#segRecv").classList.toggle("on",moneyTab==="recv");
+  $("#ledgerBox").style.display=moneyTab==="ledger"?"":"none";$("#recvBox").style.display=moneyTab==="recv"?"":"none";
+  if(moneyTab==="ledger")return rLedger();
+  rRecv();
+}
+function rRecv(){
   const t=today();const rs=all("recv");const un=rs.filter(r=>!r.paid);
   const sum=un.reduce((a,r)=>a+Number(r.amount||0),0);
   $("#owed").textContent=money(sum);$("#owedNote").textContent=un.length?`共 ${un.length} 筆還沒到帳`:"目前沒有待收的款項";
@@ -774,6 +932,7 @@ function fillChans(){const used=[...items.values()].map(x=>x.channel).filter(Boo
 document.addEventListener("click",e=>{
   const tg=e.target.closest("[data-ctag]");if(tg){caseTag=caseTag===tg.dataset.ctag?"":tg.dataset.ctag;render(true);return}
   const cs=e.target.closest("[data-case]");if(cs){caseModal2(CASES[cs.dataset.case]);return}
+  const le=e.target.closest("[data-ldedit]");if(le){const x=items.get(le.dataset.ldedit);if(x)ledgerModal(x);return}
   const g=e.target.closest("[data-nav],[data-act],[data-edit],[data-ecase],[data-erecv],[data-mv],[data-day],[data-chan]");
   if(!g)return;
   if(g.dataset.nav){location.hash=g.dataset.nav;return}
@@ -785,6 +944,15 @@ document.addEventListener("click",e=>{
   if(g.dataset.mv){const c=items.get(g.dataset.mv);const s=Math.max(0,Math.min(4,(c.stage||0)+Number(g.dataset.d)));put({...c,stage:s});render(true);toast("移到「"+STAGES[s]+"」");return}
   const a=g.dataset.act,id=g.dataset.id;
   if(a==="close")return closeModal();
+  if(a==="mTab"){moneyTab=g.dataset.v;render(true);return}
+  if(a==="goRecv"){moneyTab="recv";if(location.hash==="#money")render(true);else location.hash="money";return}
+  if(a==="ldPrev"||a==="ldNext"){ldMonth=mAdd(ldMonth,a==="ldPrev"?-1:1);render(true);return}
+  if(a==="ldNow"){ldMonth=today().slice(0,7);render(true);return}
+  if(a==="ldNew"){const d=ldMonth===today().slice(0,7)?today():ldMonth+"-01";if(g.dataset.b&&ldMonth!==today().slice(0,7))ldMonth=today().slice(0,7);return ledgerModal({kind:"ledger",id:"ld"+uid(),io:g.dataset.io,date:g.dataset.b?today():d,amount:"",source:"溝通",bucket:g.dataset.b||"shared",note:"",createdAt:Date.now()})}
+  if(a==="ldSet")return ldSetModal();
+  if(a==="ldDel"){if(!confirm("確定刪掉這筆？"))return;del(id);closeModal();render(true);toast("已刪除");return}
+  if(a==="ldBk"){const x=ldBookings(ldMonth,ldSet()).find(y=>y.b.id===id);if(!x)return;return ledgerModal({kind:"ledger",id:"ld"+uid(),io:"in",date:x.d,amount:x.left,source:bkSource(x.b),note:[x.b.customerName,x.b.pet].filter(Boolean).join("・"),bookingId:x.b.id,createdAt:Date.now()})}
+  if(a==="ldSkipBk"){const cur=items.get(LDSET_ID)||{kind:"ledgerset",id:LDSET_ID,createdAt:Date.now()};put({...cur,kind:"ledgerset",id:LDSET_ID,skipBk:{...(cur.skipBk||{}),[id]:true}});render(true);toast("這筆不列了");return}
   if(a==="quick")return taskModal({kind:"task",id:uid(),contact:"",what:g.dataset.w,channel:g.dataset.c||"IG",category:"其他安排",date:today(),time:"",note:"",done:false,createdAt:Date.now()});
   if(a==="newTask"){const d=g.dataset.date==="sel"?selDate:g.dataset.date==="today"?today():"";return taskModal({kind:"task",id:uid(),contact:"",what:"",channel:"IG",category:g.dataset.cat||"其他安排",date:d||today(),time:"",note:"",done:false,createdAt:Date.now()})}
   if(a==="newCase")return caseModal({kind:"case",id:uid(),title:"",stage:0,category:"寵物溝通",createdAt:Date.now()});
@@ -1257,6 +1425,8 @@ function schedPlan(rows){
 }
 const wdTxt=x=>x[4]==="daily"?"每天":x[4]==="weekly"?"每週"+x[5].map(i=>WK[i]).join("、"):mds(x[0]);
 const SCHED_V=43;
+/* 頁面版本：改頁面（例如記帳）用這個，不會重跑排程 */
+const PAGE_V=44;
 let SCHED_KEEP=null;
 const isOldReels=p=>!p.type&&p.repeat&&/拍\s*reels/i.test(p.title||"")&&p.from!=="新固定排程";
 let autoBusy=false,autoDone=false;
@@ -1432,13 +1602,13 @@ async function doImport(btn){
 }
 
 /* ---------- 登入、讀資料 ---------- */
-const setSync=t=>$("#sync").textContent=t+(typeof SCHED_V!=="undefined"?"・版本 "+SCHED_V:"");
+const setSync=t=>$("#sync").textContent=t+(typeof PAGE_V!=="undefined"?"・版本 "+PAGE_V:"");
 /* 有新版就自動換成新版（手機常常拿舊的頁面，或一直開著沒重新整理） */
 let verBusy=false;
 async function checkNewVersion(){
   if(verBusy||typeof fetch!=="function")return;verBusy=true;
-  try{const r=await fetch(location.pathname+"?nc="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const SCHED_V=(\d+)/);
-    if(m&&+m[1]>SCHED_V&&!autoBusy){location.replace(location.pathname+"?v="+m[1]+location.hash);return}}catch(e){}
+  try{const r=await fetch(location.pathname+"?nc="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const PAGE_V=(\d+)/)||t.match(/const SCHED_V=(\d+)/);
+    if(m&&+m[1]>PAGE_V&&!autoBusy){location.replace(location.pathname+"?v="+m[1]+location.hash);return}}catch(e){}
   verBusy=false;
 }
 const nowHM=()=>{const d=new Date();return pad(d.getHours())+":"+pad(d.getMinutes())};
