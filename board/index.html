@@ -733,7 +733,8 @@ function rLedger(){
   const list=Object.keys(byDay).map(d=>`<div class="ldday">${md(d)} 星期${WK[pd(d).getDay()]}</div>`+byDay[d].map(e=>{const bn=(BUCKETS.find(b=>b[0]===bkOf(e))||[])[1];
     return `<div class="ldrow" data-ldedit="${e.id}"><div><div class="tt">${e.io==="in"?"收入・"+esc(e.source||"其他"):"支出・"+esc(bn)}</div>${e.note?`<div class="meta">${esc(e.note)}</div>`:""}</div><div class="amt ${e.io==="in"?"in":""}">${e.io==="in"?"+":"−"}${money(e.amount)}${e.bookingId&&e.io==="in"?`<div class="small muted" style="font-weight:400">後台已算，不重複</div>`:""}</div></div>`}).join("")).join("");
   $("#ledgerBox").innerHTML=`
-    ${st.filled?"":`<div class="hint"><b>先填一次金額</b><div class="small">共同帳戶每月多少、從哪個月開始，一起吃和自己吃的飯錢每月多少，紅包目標和要存滿的日子。填好之後，每筆收入會照順序分好。</div><div class="row" style="margin-top:8px"><button class="sm pri" data-act="ldImport">貼上 Claude 給的設定</button><button class="sm" data-act="ldSet">自己填</button></div></div>`}
+    <div class="row" style="margin:-4px 0 12px"><button class="sm pri" data-act="ldImport">貼上 Claude 給的設定</button><button class="sm" data-act="ldSet">改金額</button><button class="sm" data-act="ldDebts">改還款</button></div>
+    ${st.filled?"":`<div class="hint"><b>先填一次金額</b><div class="small">共同帳戶每月多少、從哪個月開始，一起吃和自己吃的飯錢每月多少，紅包目標和要存滿的日子。填好之後，每筆收入會照順序分好。</div><div class="small" style="margin-top:6px">按上面的「貼上 Claude 給的設定」，或「改金額」自己填。</div></div>`}
     <div class="grid g2" style="margin-bottom:16px">
       <div class="card"><div class="muted small">自己吃：這週還剩（${mds(wk0)}–${mds(wk1)}）</div>
         <div class="big" style="${soloWeek-soloW<0?"color:var(--red)":""}">${soloWeek-soloW<0?"超過 "+money(soloW-soloWeek):money(soloWeek-soloW)}</div>
@@ -1585,7 +1586,7 @@ function schedPlan(rows){
 const wdTxt=x=>x[4]==="daily"?"每天":x[4]==="weekly"?"每週"+x[5].map(i=>WK[i]).join("、"):mds(x[0]);
 const SCHED_V=43;
 /* 頁面版本：改頁面（例如記帳）用這個，不會重跑排程 */
-const PAGE_V=54;
+const PAGE_V=55;
 let SCHED_KEEP=null;
 const isOldReels=p=>!p.type&&p.repeat&&/拍\s*reels/i.test(p.title||"")&&p.from!=="新固定排程";
 let autoBusy=false,autoDone=false;
