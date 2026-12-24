@@ -615,50 +615,53 @@ function rCat(){
 }
 /* ---------- 記帳：每筆收入照比例分進五個桶 ---------- */
 const BUCKETS=[
- ["biz","事業支出","var(--c3)","工作帳戶","pct"],
- ["tax","稅和預備金","var(--c2)","工作帳戶","pct"],
- ["filial","孝親費","var(--c5)","給爸媽","month"],
- ["food","每週飯錢（現金）","var(--c6)","現金","week"],
- ["shared","共同帳戶（家用和生活）","var(--c4)","共同帳戶","month"],
- ["hongbao","紅包基金","#e07a5f","存款帳戶","month"],
- ["save","存款","var(--c1)","存款帳戶","rest"]];
+ ["biz","事業支出","var(--c3)","工作帳戶"],
+ ["tax","稅和預備金","var(--c2)","工作帳戶"],
+ ["shared","共同帳戶（房租＋家用）","var(--c4)","共同帳戶"],
+ ["together","一起吃（小錢包）","var(--c6)","現金"],
+ ["solo","自己吃","#4aa3a0","現金"],
+ ["hongbao","紅包基金","#e07a5f","存款帳戶"],
+ ["filial","孝親費","var(--c5)","給爸媽"],
+ ["save","存款","var(--c1)","存款帳戶"]];
 const OUTB=BUCKETS.map(b=>b[0]);
-const LD_ORDER=["filial","food","shared","hongbao"];
+const LD_ORDER=["shared","together","solo","hongbao","filial"];
 const sMoney=n=>n<0?"不夠 "+money(-n):money(n);
 const SOURCES=["溝通","似顏繪","其他"];
 let moneyTab="ledger",ldMonth=today().slice(0,7);
 const LDSET_ID="ledger_settings";
-const nz=v=>v===undefined||v===""?null:v;
-function ldSet(){const x=items.get(LDSET_ID)||{};return{bizPct:x.bizPct??15,taxPct:x.taxPct??10,shared:nz(x.shared),foodWeek:nz(x.foodWeek),filial:x.filial===undefined?2000:nz(x.filial),hongbao:x.hongbao===undefined?1000:nz(x.hongbao),skipBk:x.skipBk||{}}}
+const dflt=(v,d)=>v===undefined?d:v;
+// 金額都存在妳登入後才看得到的資料裡，網站程式碼不放妳的數字
+function ldSet(){const x=items.get(LDSET_ID)||{};return{bizPct:dflt(x.bizPct,15),taxPct:dflt(x.taxPct,10),shared:dflt(x.shared,0),sharedFrom:dflt(x.sharedFrom,""),
+  together:dflt(x.together,0),solo:dflt(x.solo,0),wallet:dflt(x.wallet,1000),hongbaoGoal:dflt(x.hongbaoGoal,0),hongbaoBy:dflt(x.hongbaoBy,""),filialOn:!!x.filialOn,filial:dflt(x.filial,0),skipBk:x.skipBk||{},filled:!!x.v2}}
 const ldEntries=()=>all("ledger");
 const mAdd=(m,n)=>{const[y,mm]=m.split("-").map(Number);const d=new Date(y,mm-1+n,1);return d.getFullYear()+"-"+pad(d.getMonth()+1)};
 const mLabel=m=>{const[y,mm]=m.split("-").map(Number);return y+"年"+mm+"月"};
-const mondays=m=>{const[y,mm]=m.split("-").map(Number);let n=0;for(let d=new Date(y,mm-1,1);d.getMonth()===mm-1;d.setDate(d.getDate()+1))if(d.getDay()===1)n++;return n};
-const bkOf=e=>OUTB.includes(e.bucket)?e.bucket:"shared";
-function ldWant(st,m){return{shared:Number(st.shared||0),food:Number(st.foodWeek||0)*mondays(m),filial:Number(st.filial||0),hongbao:Number(st.hongbao||0)}}
-function ldMonthCalc(m,st){
-  const E=ldEntries().filter(e=>(e.date||"").slice(0,7)===m);
-  const inc=E.filter(e=>e.io==="in").reduce((a,e)=>a+Number(e.amount||0),0);
-  const biz=Math.round(inc*st.bizPct/100),tax=Math.round(inc*st.taxPct/100);
-  let rest=Math.max(inc-biz-tax,0);
-  const want=ldWant(st,m),alloc={biz,tax},short={};
-  // 剩下的照順序補：孝親費 → 飯錢 → 共同帳戶 → 紅包基金，最後全部進存款
-  for(const k of LD_ORDER){const g=Math.min(want[k],rest);alloc[k]=g;rest-=g;short[k]=want[k]-g}
-  alloc.save=rest;
-  const spent={};OUTB.forEach(k=>spent[k]=0);
-  E.filter(e=>e.io==="out").forEach(e=>{spent[bkOf(e)]+=Number(e.amount||0)});
-  return{E,inc,out:Object.values(spent).reduce((a,b)=>a+b,0),alloc,spent,short,want};
+const mDays=m=>{const[y,mm]=m.split("-").map(Number);return new Date(y,mm,0).getDate()};
+const bkOf=e=>OUTB.includes(e.bucket)?e.bucket:e.bucket==="food"?"solo":"shared";
+const N=v=>Number(v||0)||0;
+// 紅包：過年那天以前的每個月平均存（過年那個月也算最後一次）
+function hbMonthsLeft(m,st){const by=(st.hongbaoBy||"").slice(0,7);if(!by||m>by)return 0;let n=0;for(let x=m;x<by;x=mAdd(x,1))n++;return Math.max(n,1)}
+function ldMonthWant(m,st,hbBal){
+  const left=hbMonthsLeft(m,st);
+  return{shared:st.sharedFrom&&m<st.sharedFrom?0:N(st.shared),together:N(st.together),solo:N(st.solo),
+    hongbao:left?Math.ceil(Math.max(N(st.hongbaoGoal)-hbBal,0)/left):0,filial:st.filialOn?N(st.filial):0};
 }
-function ldCumulative(m,st){
-  const ms=[...new Set(ldEntries().map(e=>(e.date||"").slice(0,7)).filter(x=>x&&x<=m))];
-  const c={};OUTB.forEach(k=>c[k]=0);
-  ms.forEach(x=>{const r=ldMonthCalc(x,st);for(const k in c)c[k]+=r.alloc[k]-r.spent[k]});
-  return c;
-}
-function weekFood(st){
-  const t=today(),dw=(pd(t).getDay()+6)%7,a=addDays(t,-dw),b=addDays(a,6);
-  const sp=ldEntries().filter(e=>e.io==="out"&&e.bucket==="food"&&e.date>=a&&e.date<=b).reduce((x,e)=>x+Number(e.amount||0),0);
-  return{a,b,sp,week:st.foodWeek===null?null:Number(st.foodWeek)};
+// 從第一筆記帳的月份一路算到 m（紅包基金和存款要累積）
+function ldRun(m,st){
+  const E=ldEntries();const first=E.map(e=>(e.date||"").slice(0,7)).filter(Boolean).sort()[0];
+  let x=first&&first<m?first:m;const bal={};OUTB.forEach(k=>bal[k]=0);let res=null;
+  for(;x<=m;x=mAdd(x,1)){
+    const ME=E.filter(e=>(e.date||"").slice(0,7)===x);
+    const inc=ME.filter(e=>e.io==="in").reduce((a,e)=>a+N(e.amount),0);
+    const biz=Math.round(inc*st.bizPct/100),tax=Math.round(inc*st.taxPct/100);let rest=Math.max(inc-biz-tax,0);
+    const hbBefore=bal.hongbao,want=ldMonthWant(x,st,hbBefore),alloc={biz,tax},short={};
+    for(const k of LD_ORDER){const g=Math.min(want[k],rest);alloc[k]=g;rest-=g;short[k]=want[k]-g}
+    alloc.save=rest;
+    const spent={};OUTB.forEach(k=>spent[k]=0);ME.filter(e=>e.io==="out").forEach(e=>{spent[bkOf(e)]+=N(e.amount)});
+    for(const k of OUTB)bal[k]+=alloc[k]-spent[k];
+    res={E:ME,inc,out:Object.values(spent).reduce((a,b)=>a+b,0),alloc,spent,short,want,hbBefore};
+  }
+  res.bal={...bal};return res;
 }
 function bkReceived(b){const tot=Number(b.total);if(b.total===null||b.total===undefined||b.total===""||isNaN(tot))return 0;const dep=Number(b.deposit||0)||0;const bal=Math.max(tot-dep,0);return (b.depositPaid?dep:0)+(b.balancePaid?bal:0)}
 function ldBookings(m,st){
@@ -668,73 +671,95 @@ function ldBookings(m,st){
 }
 const bkSource=b=>{const sv=String(b.service||"");return /似顏繪/.test(sv)&&!/溝通|套組/.test(sv)?"似顏繪":"溝通"};
 function rLedger(){
-  const st=ldSet(),m=ldMonth,r=ldMonthCalc(m,st),cum=ldCumulative(m,st),bks=ldBookings(m,st),wf=weekFood(st);
-  const missing=[st.shared===null?"共同帳戶每月金額":"",st.foodWeek===null?"每週飯錢":""].filter(Boolean);
-  const rows=BUCKETS.map(([k,n,col,acc,typ])=>{const a=r.alloc[k],sp=r.spent[k],left=a-sp;
+  const st=ldSet(),m=ldMonth,r=ldRun(m,st),bks=ldBookings(m,st),t=today(),tm=t.slice(0,7);
+  // 飯錢分兩包：一起吃（每次放進小錢包）、自己吃（每週日領一次現金）
+  const outIn=(k,a,b)=>ldEntries().filter(e=>e.io==="out"&&bkOf(e)===k&&e.date>=a&&e.date<=b);
+  const sum=L=>L.reduce((x,e)=>x+N(e.amount),0);
+  const m0=tm+"-01",m1=tm+"-"+pad(mDays(tm));
+  const tgL=outIn("together",m0,m1),tgLeft=N(st.together)-sum(tgL);
+  const wk0=addDays(t,-pd(t).getDay()),wk1=addDays(wk0,6);
+  const soloWeek=Math.round(N(st.solo)/mDays(tm)*7),soloW=sum(outIn("solo",wk0,wk1)),soloM=sum(outIn("solo",m0,m1)),soloToday=sum(outIn("solo",t,t));
+  // 紅包
+  const rNow=ldRun(tm,st),hbSaved=rNow.bal.hongbao,hbGoal=N(st.hongbaoGoal),hbLeftM=hbMonthsLeft(tm,st);
+  const rows=BUCKETS.filter(b=>b[0]!=="filial"||st.filialOn||r.spent.filial).map(([k,n,col,acc])=>{const a=r.alloc[k],sp=r.spent[k],left=a-sp;
     const pct=a?Math.min(100,Math.round(sp/a*100)):(sp?100:0);
-    const setv=k==="food"?st.foodWeek:st[k];
-    const note=typ==="pct"?`收入的 ${k==="biz"?st.bizPct:st.taxPct}%`:typ==="rest"?"分完剩下的":
-      (setv===null?"金額還沒填":(k==="food"?`每週 ${money(setv)}，這個月 ${mondays(m)} 週`:`每月 ${money(setv)}`)+(r.short[k]>0&&r.inc?`，還差 ${money(r.short[k])}`:""));
+    const note=k==="biz"?`收入的 ${st.bizPct}%`:k==="tax"?`收入的 ${st.taxPct}%`:k==="save"?"付完上面的，剩下的都存":
+      k==="shared"?(r.want.shared?`每月 ${money(st.shared)}`:st.sharedFrom&&N(st.shared)?`從 ${mLabel(st.sharedFrom)} 開始`:"金額還沒填"):k==="together"?`每月 ${money(st.together)}`:k==="solo"?`每月 ${money(st.solo)}，一週約 ${money(Math.round(N(st.solo)/mDays(m)*7))}`:k==="hongbao"?(r.want.hongbao?`這個月要存 ${money(r.want.hongbao)}`:"這個月不用存"):`每月 ${money(st.filial)}`;
+    const sh=r.short[k]>0?`，還差 ${money(r.short[k])}`:"";
     return `<div class="bkrow"><div class="bh"><b><span class="dot" style="background:${col}"></span> ${n}</b><span class="left ${left<0?"neg":""}">${left<0?"超支 "+money(-left):"剩 "+money(left)}</span></div>
-      <div class="bn">${esc(acc)}・分到 ${money(a)}・花了 ${money(sp)}・${esc(note)}</div><div class="bar"><i class="${sp>a?"over":""}" style="width:${pct}%;${sp>a?"":"background:"+col}"></i></div></div>`}).join("");
+      <div class="bn">${esc(acc)}・分到 ${money(a)}・花了 ${money(sp)}・${esc(note+sh)}</div><div class="bar"><i class="${sp>a?"over":""}" style="width:${pct}%;${sp>a?"":"background:"+col}"></i></div></div>`}).join("");
+  const W=r.want,fixed=W.shared+W.together+W.solo+W.hongbao+W.filial,keepPct=st.bizPct+st.taxPct,needInc=keepPct<100?Math.ceil(fixed/(1-keepPct/100)):fixed,gap=needInc-r.inc;
   const A=r.alloc;
-  const moves=[["留在工作帳戶",A.biz+A.tax,"事業支出＋預備金"],["給孝親費",A.filial,""],["領現金當飯錢",A.food,st.foodWeek?`每週領 ${money(st.foodWeek)}`:""],["轉到共同帳戶",A.shared,"家用和生活"],["轉到存款帳戶",A.hongbao+A.save,`紅包基金 ${money(A.hongbao)}＋存款 ${money(A.save)}`]];
+  const moves=[["留在工作帳戶",A.biz+A.tax,`事業支出 ${st.bizPct}%＋預備金 ${st.taxPct}%`],["轉給共同帳戶",A.shared,W.shared?"房租＋家用":st.sharedFrom&&N(st.shared)?`${mLabel(st.sharedFrom)} 開始`:"還沒填"],["一起吃的飯錢",A.together,"每次放進小錢包"],["自己吃的飯錢",A.solo,"每週日領現金"],["存進紅包基金",A.hongbao,""]]
+    .concat(st.filialOn?[["給孝親費",A.filial,""]]:[]).concat([["存起來",A.save,"付完上面的剩下"]]);
   const byDay={};r.E.slice().sort((a,b)=>(b.date||"")<(a.date||"")?-1:(b.date||"")>(a.date||"")?1:(b.createdAt||0)-(a.createdAt||0)).forEach(e=>{(byDay[e.date]=byDay[e.date]||[]).push(e)});
   const list=Object.keys(byDay).map(d=>`<div class="ldday">${md(d)} 星期${WK[pd(d).getDay()]}</div>`+byDay[d].map(e=>{const bn=(BUCKETS.find(b=>b[0]===bkOf(e))||[])[1];
     return `<div class="ldrow" data-ldedit="${e.id}"><div><div class="tt">${e.io==="in"?"收入・"+esc(e.source||"其他"):"支出・"+esc(bn)}</div>${e.note?`<div class="meta">${esc(e.note)}</div>`:""}</div><div class="amt ${e.io==="in"?"in":""}">${e.io==="in"?"+":"−"}${money(e.amount)}</div></div>`}).join("")).join("");
-  const wl=wf.week===null?null:wf.week-wf.sp;
   $("#ledgerBox").innerHTML=`
-    ${missing.length?`<div class="hint"><b>還有金額要填：${missing.join("、")}</b><div class="small">填好之後，每筆收入才會照順序分好。孝親費先填 NT$2,000、紅包基金先填 NT$1,000，都能改。</div><button class="sm pri" style="margin-top:8px" data-act="ldSet">填金額</button></div>`:""}
+    ${st.filled?"":`<div class="hint"><b>先填一次金額</b><div class="small">共同帳戶每月多少、從哪個月開始，一起吃和自己吃的飯錢每月多少，紅包目標和要存滿的日子。填好之後，每筆收入會照順序分好。</div><button class="sm pri" style="margin-top:8px" data-act="ldSet">填金額</button></div>`}
     <div class="grid g2" style="margin-bottom:16px">
-      <div class="card"><div class="muted small">這週飯錢還剩（${mds(wf.a)}–${mds(wf.b)}）</div>
-        <div class="big ${wl!==null&&wl<0?"neg":""}" style="${wl!==null&&wl<0?"color:var(--red)":""}">${wl===null?"還沒設":wl<0?"超支 "+money(-wl):money(wl)}</div>
-        <div class="small muted">${wl===null?"填每週飯錢後，這裡會顯示這週還能花多少":`每週 ${money(wf.week)}，這週花了 ${money(wf.sp)}`}</div>
-        <div class="ldbtns" style="margin-top:10px"><button class="sm pri" data-act="ldNew" data-io="out" data-b="food">＋ 記飯錢</button></div></div>
-      <div class="card"><div class="muted small">紅包基金累積</div><div class="big" style="${cum.hongbao<0?"color:var(--red)":""}">${sMoney(cum.hongbao)}</div>
-        <div class="small muted">每月存 ${st.hongbao===null?"（還沒填）":money(st.hongbao)}・稅和預備金累積 ${sMoney(cum.tax)}・存款累積 ${sMoney(cum.save)}</div></div>
+      <div class="card"><div class="muted small">自己吃：這週還剩（${mds(wk0)}–${mds(wk1)}）</div>
+        <div class="big" style="${soloWeek-soloW<0?"color:var(--red)":""}">${soloWeek-soloW<0?"超過 "+money(soloW-soloWeek):money(soloWeek-soloW)}</div>
+        <div class="small muted">這週 ${money(soloWeek)}，週日領現金・今天花了 ${money(soloToday)}・這個月還剩 ${sMoney(N(st.solo)-soloM)}</div>
+        <div class="ldbtns" style="margin-top:10px"><button class="sm pri" data-act="ldNew" data-io="out" data-b="solo">＋ 記自己吃</button></div></div>
+      <div class="card"><div class="muted small">一起吃（小錢包）：這個月還剩</div>
+        <div class="big" style="${tgLeft<0?"color:var(--red)":""}">${tgLeft<0?"超過 "+money(-tgLeft):money(tgLeft)}</div>
+        <div class="small muted">每月 ${money(st.together)}・這個月放了 ${tgL.length} 次，共 ${money(sum(tgL))}</div>
+        <div class="ldbtns" style="margin-top:10px"><button class="sm pri" data-act="ldWallet">我放進小錢包 ${money(st.wallet)}</button></div></div>
+      <div class="card"><div class="muted small">紅包基金${st.hongbaoBy?`（${md(st.hongbaoBy)} 前）`:""}</div>
+        <div class="big" style="${hbSaved<0?"color:var(--red)":""}">${sMoney(hbSaved)} <span class="small muted" style="font-size:16px">/ ${money(hbGoal)}</span></div>
+        <div class="bar" style="margin:8px 0"><i style="width:${hbGoal?Math.max(0,Math.min(100,Math.round(hbSaved/hbGoal*100))):0}%;background:#e07a5f"></i></div>
+        <div class="small muted">${hbSaved>=hbGoal?"存滿了":`還差 ${money(hbGoal-Math.max(hbSaved,0))}`}${hbLeftM&&hbSaved<hbGoal?`・這個月要存 ${money(rNow.want.hongbao)}`:""}</div></div>
     </div>
     <div class="grid g2">
       <div class="card">
-        <div class="calhead"><button class="sm" data-act="ldPrev" aria-label="上個月">‹</button><b>${mLabel(m)}</b><div class="row">${m!==today().slice(0,7)?`<button class="sm" data-act="ldNow">這個月</button>`:""}<button class="sm" data-act="ldNext" aria-label="下個月">›</button></div></div>
+        <div class="calhead"><button class="sm" data-act="ldPrev" aria-label="上個月">‹</button><b>${mLabel(m)}</b><div class="row">${m!==tm?`<button class="sm" data-act="ldNow">這個月</button>`:""}<button class="sm" data-act="ldNext" aria-label="下個月">›</button></div></div>
         <div class="ldsum"><div><small>這個月收入</small><b>${money(r.inc)}</b></div><div><small>這個月支出</small><b>${money(r.out)}</b></div></div>
+        <div class="hint" style="margin-top:10px"><div class="small">這個月要付 ${money(fixed)}（${[W.shared?"共同帳戶 "+money(W.shared):"",W.together+W.solo?"飯錢 "+money(W.together+W.solo):"",W.hongbao?"紅包 "+money(W.hongbao):"",W.filial?"孝親費 "+money(W.filial):""].filter(Boolean).join("＋")}）</div>
+          <b>${gap>0?`收入要到 ${money(needInc)} 才夠，還差 ${money(gap)}`:`收入夠了，多的 ${money(A.save)} 存起來`}</b>
+          <div class="small muted">先留 ${keepPct}% 在工作帳戶，所以收入要比要付的多一點</div></div>
         <div class="ldbtns" style="margin-top:10px"><button class="pri" data-act="ldNew" data-io="in">＋ 記收入</button><button class="pri" data-act="ldNew" data-io="out">＋ 記支出</button></div>
         <h2 style="margin-top:18px">這個月的錢怎麼放</h2>
         ${moves.map(([n,v,s])=>`<div class="rv"><div><div class="tt">${n}</div>${s?`<div class="meta">${esc(s)}</div>`:""}</div><div class="amt">${money(v)}</div></div>`).join("")}
-        <h2 style="margin-top:18px">每個桶 <button class="sm" data-act="ldSet">改比例和金額</button></h2>
+        <h2 style="margin-top:18px">每一項 <button class="sm" data-act="ldSet">改金額</button></h2>
         ${rows}
-        <div class="small muted" style="margin-top:10px">分法：收入先留事業支出 ${st.bizPct}% 和稅和預備金 ${st.taxPct}%，剩下的照順序補孝親費、飯錢、共同帳戶、紅包基金，最後全部進存款。收入不夠的月份，排後面的會先不夠。</div>
+        <div class="small muted" style="margin-top:10px">分法：收入先留事業支出 ${st.bizPct}% 和稅和預備金 ${st.taxPct}%，剩下的照順序付共同帳戶、一起吃、自己吃、紅包基金${st.filialOn?"、孝親費":""}，最後全部存起來。收入不夠的月份，排後面的會先不夠。・稅和預備金累積 ${sMoney(r.bal.tax)}・存款累積 ${sMoney(r.bal.save)}</div>
       </div>
       <div class="grid" style="align-content:start">
         ${bks.length?`<div class="card"><h2>後台已付款、還沒記的</h2><p class="small muted" style="margin:-4px 0 8px">按「記進來」會先打開表單，金額妳確認過再存。</p>${bks.map(x=>`<div class="rv"><div><div class="tt">${esc(x.b.customerName||"客人")}${x.b.pet?"・"+esc(x.b.pet):""}</div><div class="meta"><span>${mds(x.d)}</span><span>${esc(x.b.service||"")}</span></div></div><div class="amt">${money(x.left)}</div><div class="acts"><button class="sm pri" data-act="ldBk" data-id="${x.b.id}">記進來</button><button class="sm ghost" data-act="ldSkipBk" data-id="${x.b.id}">不用記</button></div></div>`).join("")}</div>`:""}
-        <div class="card"><h2>這個月的明細</h2>${list||`<div class="empty">這個月還沒有記帳。收到錢按「＋ 記收入」，花錢按「＋ 記支出」。</div>`}</div>
+        <div class="card"><h2>這個月的明細</h2>${list||`<div class="empty">這個月還沒有記帳。收到錢按「＋ 記收入」，吃飯按「＋ 記飯錢」。</div>`}</div>
       </div>
     </div>`;
 }
 function ledgerModal(e){
   const isNew=!items.has(e.id),isIn=e.io==="in";
-  openModal(`<h3>${isNew?(isIn?"記一筆收入":"記一筆支出"):(isIn?"這筆收入":"這筆支出")}</h3><form class="form" id="mf">
+  openModal(`<h3>${isNew?(isIn?"記一筆收入":e.bucket==="solo"?"記自己吃的飯錢":e.bucket==="together"?"放進小錢包":"記一筆支出"):(isIn?"這筆收入":"這筆支出")}</h3><form class="form" id="mf">
     <div class="two"><label>日期<input type="date" name="date" value="${esc(e.date)}" required></label><label>金額（NT$）<input name="amount" type="number" inputmode="numeric" min="1" step="1" value="${esc(e.amount||"")}" required></label></div>
     ${isIn?`<label>來源<select name="source">${SOURCES.map(x=>`<option ${x===(e.source||"溝通")?"selected":""}>${x}</option>`).join("")}</select></label>`
       :`<label>從哪裡花的<select name="bucket">${BUCKETS.map(([k,n])=>`<option value="${k}" ${k===bkOf(e)?"selected":""}>${n}</option>`).join("")}</select></label>`}
-    <label>備註<input name="note" value="${esc(e.note||"")}" placeholder="${isIn?"例如：小美・Kumo 溝通":"例如：午餐、畫框、阿姨的紅包"}"></label>
+    <label>備註（可不填）<input name="note" value="${esc(e.note||"")}" placeholder="${isIn?"例如：小美・Kumo 溝通":"例如：放進小錢包、畫框"}"></label>
+    ${!isIn&&isNew&&e.bucket==="solo"?`<p class="small muted" style="margin:0">不用記吃了什麼，記花了多少就好。</p>`:""}${!isIn&&isNew&&e.bucket==="together"?`<p class="small muted" style="margin:0">只記妳放進去的那份。跟先生一起吃的那幾餐，不用再一餐一餐記。</p>`:""}
     <div class="mfoot">${!isNew?`<button type="button" class="ghost danger left" data-act="ldDel" data-id="${e.id}">刪除</button>`:""}<button type="button" data-act="close">取消</button><button class="pri" type="submit">儲存</button></div></form>`);
   $("#mf").onsubmit=ev=>{ev.preventDefault();const amt=Math.round(Number(val("amount")));if(!(amt>0)){toast("金額要大於 0");return}
     const n={...e,date:val("date"),amount:amt,note:val("note")};if(isIn)n.source=val("source");else n.bucket=val("bucket");
     ldMonth=n.date.slice(0,7);put(n);closeModal();render(true);toast("記好了")};
 }
 function ldSetModal(){
-  const st=ldSet();const f=(n,l,v,ph)=>`<label>${l}<input name="${n}" type="number" inputmode="numeric" min="0" step="1" value="${esc(v??"")}" placeholder="${ph||"還沒填"}"></label>`;
-  openModal(`<h3>比例和金額</h3><form class="form" id="mf">
-    <p class="small muted" style="margin:0">收入先留事業支出和稅和預備金的比例在工作帳戶，剩下的照順序補孝親費、飯錢、共同帳戶、紅包基金，其餘都進存款。</p>
+  const st=ldSet();const f=(n,l,v,ph)=>`<label>${l}<input name="${n}" type="number" inputmode="numeric" min="0" step="1" value="${esc(v??"")}" placeholder="${ph||"0"}"></label>`;
+  openModal(`<h3>改金額</h3><form class="form" id="mf">
+    <p class="small muted" style="margin:0">收入先留事業支出和稅和預備金在工作帳戶，剩下的照順序付共同帳戶、一起吃、自己吃、紅包基金、孝親費，其餘都存起來。</p>
     <div class="two"><label>事業支出（收入的 %）<input name="biz" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="${esc(st.bizPct)}" required></label><label>稅和預備金（收入的 %）<input name="tax" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="${esc(st.taxPct)}" required></label></div>
-    <div class="two">${f("filial","孝親費（每月 NT$）",st.filial)}${f("foodWeek","飯錢（每週 NT$，領現金）",st.foodWeek)}</div>
-    <div class="two">${f("shared","共同帳戶（每月 NT$）",st.shared)}${f("hongbao","紅包基金（每月存 NT$）",st.hongbao)}</div>
+    <div class="two">${f("shared","共同帳戶（每月 NT$）",st.shared)}<label>共同帳戶從哪個月開始<input name="sharedFrom" type="month" value="${esc(st.sharedFrom)}"></label></div>
+    <div class="two">${f("together","一起吃（每月 NT$）",st.together)}${f("wallet","每次放進小錢包（NT$）",st.wallet)}</div>
+    <div class="two">${f("solo","自己吃（每月 NT$）",st.solo)}${f("hongbaoGoal","紅包基金目標（NT$）",st.hongbaoGoal)}</div>
+    <div class="two"><label>紅包要在哪天前存滿<input name="hongbaoBy" type="date" value="${esc(st.hongbaoBy)}"></label>${f("filial","孝親費（每月 NT$）",st.filial)}</div>
+    <label class="checkline"><input type="checkbox" name="filialOn" ${st.filialOn?"checked":""}> 開始給孝親費（現在先不勾）</label>
     <div class="mfoot"><button type="button" data-act="close">取消</button><button class="pri" type="submit">儲存</button></div></form>`);
   $("#mf").onsubmit=ev=>{ev.preventDefault();const b=Number(val("biz")),t=Number(val("tax"));
     if(!(b>=0&&t>=0)||b+t>100){toast("兩個比例加起來不能超過 100%");return}
-    const num=v=>v===""?"":Math.max(0,Math.round(Number(v)));
+    const num=v=>v===""?0:Math.max(0,Math.round(Number(v)));
     const cur=items.get(LDSET_ID)||{kind:"ledgerset",id:LDSET_ID,createdAt:Date.now()};
-    put({...cur,kind:"ledgerset",id:LDSET_ID,bizPct:b,taxPct:t,shared:num(val("shared")),foodWeek:num(val("foodWeek")),filial:num(val("filial")),hongbao:num(val("hongbao"))});closeModal();render(true);toast("已儲存")};
+    put({...cur,kind:"ledgerset",id:LDSET_ID,bizPct:b,taxPct:t,v2:true,shared:num(val("shared")),sharedFrom:val("sharedFrom"),together:num(val("together")),solo:num(val("solo")),wallet:num(val("wallet"))||1000,hongbaoGoal:num(val("hongbaoGoal")),hongbaoBy:val("hongbaoBy"),filial:num(val("filial")),filialOn:!!val("filialOn")});closeModal();render(true);toast("已儲存")};
 }
 function rMoney(){
   $("#segLedger").classList.toggle("on",moneyTab==="ledger");$("#segRecv").classList.toggle("on",moneyTab==="recv");
@@ -950,6 +975,7 @@ document.addEventListener("click",e=>{
   if(a==="ldNow"){ldMonth=today().slice(0,7);render(true);return}
   if(a==="ldNew"){const d=ldMonth===today().slice(0,7)?today():ldMonth+"-01";if(g.dataset.b&&ldMonth!==today().slice(0,7))ldMonth=today().slice(0,7);return ledgerModal({kind:"ledger",id:"ld"+uid(),io:g.dataset.io,date:g.dataset.b?today():d,amount:"",source:"溝通",bucket:g.dataset.b||"shared",note:"",createdAt:Date.now()})}
   if(a==="ldSet")return ldSetModal();
+  if(a==="ldWallet"){ldMonth=today().slice(0,7);return ledgerModal({kind:"ledger",id:"ld"+uid(),io:"out",date:today(),amount:ldSet().wallet||1000,bucket:"together",note:"放進小錢包（我出的那份）",createdAt:Date.now()})}
   if(a==="ldDel"){if(!confirm("確定刪掉這筆？"))return;del(id);closeModal();render(true);toast("已刪除");return}
   if(a==="ldBk"){const x=ldBookings(ldMonth,ldSet()).find(y=>y.b.id===id);if(!x)return;return ledgerModal({kind:"ledger",id:"ld"+uid(),io:"in",date:x.d,amount:x.left,source:bkSource(x.b),note:[x.b.customerName,x.b.pet].filter(Boolean).join("・"),bookingId:x.b.id,createdAt:Date.now()})}
   if(a==="ldSkipBk"){const cur=items.get(LDSET_ID)||{kind:"ledgerset",id:LDSET_ID,createdAt:Date.now()};put({...cur,kind:"ledgerset",id:LDSET_ID,skipBk:{...(cur.skipBk||{}),[id]:true}});render(true);toast("這筆不列了");return}
@@ -1426,7 +1452,7 @@ function schedPlan(rows){
 const wdTxt=x=>x[4]==="daily"?"每天":x[4]==="weekly"?"每週"+x[5].map(i=>WK[i]).join("、"):mds(x[0]);
 const SCHED_V=43;
 /* 頁面版本：改頁面（例如記帳）用這個，不會重跑排程 */
-const PAGE_V=44;
+const PAGE_V=45;
 let SCHED_KEEP=null;
 const isOldReels=p=>!p.type&&p.repeat&&/拍\s*reels/i.test(p.title||"")&&p.from!=="新固定排程";
 let autoBusy=false,autoDone=false;
