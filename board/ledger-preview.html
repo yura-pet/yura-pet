@@ -1753,7 +1753,7 @@ async function firebase(){
   if(F)return F;
   const T=new Date();const p2=n=>String(n).padStart(2,"0");const D=o=>{const d=new Date(T);d.setDate(d.getDate()+o);return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())};
   const store={bookings:new Map([["b1",{customerName:"小美",pet:"Kumo",service:"一般溝通 30 分鐘",date:D(-3),time:"19:00",status:"done",total:2380,deposit:0,depositPaid:false,balancePaid:true,paidAt:D(-3)}],["b2",{customerName:"阿哲",pet:"八寶粥",service:"溝通＋似顏繪套組",date:D(-1),time:"20:00",status:"done",total:3680,deposit:1000,depositPaid:true,balancePaid:false}]]),
-    plans:new Map([["ledger_settings",{type:"ledgerset",data:{}}],acct:{work:"A銀行",debt:"B銀行"}}}],
+    plans:new Map([["ledger_settings",{type:"ledgerset",data:{}}],
       ["l1",{type:"ledger",data:{io:"in",date:D(-10),amount:3080,source:"溝通",note:"Luna 的客人"}}],["l2",{type:"ledger",data:{io:"in",date:D(-6),amount:4500,source:"似顏繪",note:"兩幅"}}],
       ["l3",{type:"ledger",data:{io:"out",date:D(0),amount:1000,bucket:"together",note:"放進小錢包（我出的那份）"}}],["l4",{type:"ledger",data:{io:"out",date:D(-2),amount:650,bucket:"biz",note:"畫框"}}],["l6",{type:"ledger",data:{io:"out",date:D(0),amount:120,bucket:"solo",note:""}}],["l7",{type:"ledger",data:{io:"out",date:D(-1),amount:2000,bucket:"debt",note:""}}],["l5",{type:"ledger",data:{io:"out",date:D(-1),amount:600,bucket:"hongbao",note:"紅包"}}],
       ["meta_sched_v",{type:"meta",data:{v:99,genTo:"2099-01-01"}}],["meta_backup_1224",{type:"meta",data:{count:0,items:[]}}],["meta_sched_1218",{type:"meta",data:{}}]]),arts:new Map(),settings:new Map(),taken:new Map()};
