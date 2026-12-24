@@ -659,7 +659,7 @@ const ldEntries=()=>all("ledger");
 // 這個月要轉的帳：共同帳戶、每張卡的分期（照名稱第一個字分卡）、生活帳戶的飯錢
 function xferList(st,m){
   const W=ldMonthWant(m,st,hbSavedBefore(m,st)),L=[];
-  if(W.shared)L.push({k:"shared",name:"轉進"+acctName(st,"shared")+"（共同）",amt:W.shared});
+  if(W.shared)L.push({k:"shared",name:"轉進"+acctName(st,"shared"),amt:W.shared});
   const g={};st.debts.filter(debtActive).forEach(d=>{const v=debtMonthly(d)&&(!d.at||m>=d.at.slice(0,7))?Math.min(debtMonthly(d),debtLeft(st,d,m+"-01")):0;if(!v)return;const c=String(d.name||"還款").trim().split(/\s+/)[0];(g[c]=g[c]||{amt:0,n:[]}).amt+=v;g[c].n.push(d.name||"")});
   Object.entries(g).forEach(([c,x])=>L.push({k:"debt:"+c,name:"繳 "+c+" 卡費",amt:x.amt,note:x.n.join("、")}));
   if(W.together+W.solo)L.push({k:"life",name:"轉進"+acctName(st,"life")+"（飯錢）",amt:W.together+W.solo});
@@ -1698,7 +1698,7 @@ function schedPlan(rows){
 const wdTxt=x=>x[4]==="daily"?"每天":x[4]==="weekly"?"每週"+x[5].map(i=>WK[i]).join("、"):mds(x[0]);
 const SCHED_V=43;
 /* 頁面版本：改頁面（例如記帳）用這個，不會重跑排程 */
-const PAGE_V=61;
+const PAGE_V=62;
 let SCHED_KEEP=null;
 const isOldReels=p=>!p.type&&p.repeat&&/拍\s*reels/i.test(p.title||"")&&p.from!=="新固定排程";
 let autoBusy=false,autoDone=false;
