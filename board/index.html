@@ -749,11 +749,11 @@ function rLedger(){
     <div class="row" style="margin:-4px 0 12px"><button class="sm pri" data-act="ldImport">貼上 Claude 給的設定</button><button class="sm" data-act="ldSet">改金額</button><button class="sm" data-act="ldDebts">改還款</button><button class="sm" data-act="ldBill">＋ 帳單</button></div>
     ${(()=>{const U=st.bills.filter(b=>!b.paid).sort((a,b)=>(a.due||"")<(b.due||"")?-1:1),P=st.bills.filter(b=>b.paid&&(b.paidAt||"").slice(0,7)===tm);if(!U.length&&!P.length)return "";
       return `<div class="card" style="margin-bottom:16px"><div class="muted small">要繳的帳單</div>
-      ${U.map(b=>{const d=b.due?daysTo(b.due):null,bb=st.bankBal[b.acct||"life"],have=bb&&bb.amt!==undefined?N(bb.amt):null,gap=have===null?null:N(b.amount)-have;
+      ${(()=>{const used={};return U.map(b=>{const ak=b.acct||"life",d=b.due?daysTo(b.due):null,bb=st.bankBal[ak],have0=bb&&bb.amt!==undefined?N(bb.amt):null,have=have0===null?null:have0-(used[ak]||0),gap=have===null?null:N(b.amount)-Math.max(have,0);used[ak]=(used[ak]||0)+N(b.amount);
         return `<div class="bkrow"><div class="bh"><b>${esc(b.name||"帳單")}</b><span class="left">${money(b.amount)}</span></div>
         <div class="bn">${b.due?`${md(b.due)} 前要繳・`+(d<0?`<b style="color:var(--red)">過期 ${-d} 天</b>`:d===0?`<b style="color:var(--red)">今天</b>`:`還有 ${d} 天`):"期限還沒填"}・從${esc(acctName(st,b.acct||"life"))}繳</div>
-        <div class="small" style="margin-top:4px">${have===null?"帳戶餘額還沒填":gap>0?`帳戶裡有 ${money(have)}，<b style="color:var(--red)">還差 ${money(gap)}</b>`:`帳戶裡有 ${money(have)}，夠繳`}</div>
-        <div class="ldbtns" style="margin-top:6px"><button class="sm pri" data-act="ldBillPaid" data-id="${esc(b.id)}">已繳</button><button class="sm" data-act="ldBill" data-id="${esc(b.id)}">改</button></div></div>`}).join("")}
+        <div class="small" style="margin-top:4px">${have===null?"帳戶餘額還沒填":gap>0?`帳戶裡${have!==have0?"扣掉前面的帳單還":""}有 ${money(Math.max(have,0))}，<b style="color:var(--red)">還差 ${money(gap)}</b>`:`帳戶裡${have!==have0?"扣掉前面的帳單還":""}有 ${money(have)}，夠繳`}</div>
+        <div class="ldbtns" style="margin-top:6px"><button class="sm pri" data-act="ldBillPaid" data-id="${esc(b.id)}">已繳</button><button class="sm" data-act="ldBill" data-id="${esc(b.id)}">改</button></div></div>`}).join("")})()}
       ${P.map(b=>`<div class="small muted" style="margin-top:6px">已繳：${esc(b.name||"帳單")} ${money(b.amount)}（${mds(b.paidAt)}） <button class="sm ghost" data-act="ldBillUnpaid" data-id="${esc(b.id)}" style="min-height:30px;padding:0 8px">改回沒繳</button></div>`).join("")}</div>`})()}
     ${st.filled?"":`<div class="hint"><b>先填一次金額</b><div class="small">共同帳戶每月多少、從哪個月開始，一起吃和自己吃的飯錢每月多少，紅包目標和要存滿的日子。填好之後，每筆收入會照順序分好。</div><div class="small" style="margin-top:6px">按上面的「貼上 Claude 給的設定」，或「改金額」自己填。</div></div>`}
     <div class="grid g2" style="margin-bottom:16px">
@@ -805,7 +805,7 @@ function rLedger(){
         ${moves.map(([n,v,s])=>`<div class="rv"><div><div class="tt">${n}</div>${s?`<div class="meta">${esc(s)}</div>`:""}</div><div class="amt">${money(v)}</div></div>`).join("")}
         <h2 style="margin-top:18px">每一項 <span class="row"><button class="sm" data-act="ldFixed">改固定支出</button><button class="sm" data-act="ldSet">改金額</button><button class="sm" data-act="ldImport">貼上設定</button></span></h2>
         ${rows}
-        <div class="small muted" style="margin-top:10px">分法：收入先留事業支出 ${st.bizPct}% 和稅和預備金 ${st.taxPct}%，剩下的照順序付還款、固定支出、共同帳戶、一起吃、自己吃、紅包基金${st.filialOn?"、孝親費":""}，最後全部存起來。收入不夠的月份，排後面的會先不夠。・稅和預備金累積 ${sMoney(r.bal.tax)}・存款累積 ${sMoney(r.bal.save)}</div>
+        <div class="small muted" style="margin-top:10px">分法：收入先留事業支出 ${st.bizPct}% 和稅和預備金 ${st.taxPct}%，剩下的照順序付帳單、還款、固定支出、共同帳戶、一起吃、自己吃、紅包基金${st.filialOn?"、孝親費":""}，最後全部存起來。收入不夠的月份，排後面的會先不夠。・稅和預備金累積 ${sMoney(r.bal.tax)}・存款累積 ${sMoney(r.bal.save)}</div>
       </div>
       <div class="grid" style="align-content:start">
         <div class="card"><h2>後台預約的收入 <span class="small muted">${money(r.incBk)}</span></h2><p class="small muted" style="margin:-4px 0 8px">預約後台標「已付訂金」或「已付清」的錢，會自動算進這個月收入，不用再記。似顏繪、匯款等其他收入，按「＋ 記收入」。</p>
@@ -953,7 +953,7 @@ function ldSoloWkModal(wk){
 function ldSetModal(){
   const st=ldSet();const f=(n,l,v,ph)=>`<label>${l}<input name="${n}" type="number" inputmode="numeric" min="0" step="1" value="${esc(v??"")}" placeholder="${ph||"0"}"></label>`;
   openModal(`<h3>改金額</h3><form class="form" id="mf">
-    <p class="small muted" style="margin:0">預約後台已付款的錢會自動算進收入。收入先留事業支出和稅和預備金在工作帳戶，剩下的照順序付還款、固定支出、共同帳戶、一起吃、自己吃、紅包基金、孝親費，其餘都存起來。預備金可以先填 0，還款還清再開。</p>
+    <p class="small muted" style="margin:0">預約後台已付款的錢會自動算進收入。收入先留事業支出和稅和預備金在工作帳戶，剩下的照順序付帳單、還款、固定支出、共同帳戶、一起吃、自己吃、紅包基金、孝親費，其餘都存起來。預備金可以先填 0，還款還清再開。</p>
     <div class="two"><label>事業支出（收入的 %）<input name="biz" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="${esc(st.bizPct)}" required></label><label>稅和預備金（收入的 %）<input name="tax" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="${esc(st.taxPct)}" required></label></div>
     <div class="two">${f("shared","共同帳戶（每月 NT$）",st.shared)}<label>共同帳戶從哪個月開始<input name="sharedFrom" type="month" value="${esc(st.sharedFrom)}"></label></div>
     <div class="two">${f("together","一起吃（每月 NT$）",st.together)}${f("wallet","每次放進小錢包（NT$）",st.wallet)}</div>
@@ -1679,7 +1679,7 @@ function schedPlan(rows){
 const wdTxt=x=>x[4]==="daily"?"每天":x[4]==="weekly"?"每週"+x[5].map(i=>WK[i]).join("、"):mds(x[0]);
 const SCHED_V=43;
 /* 頁面版本：改頁面（例如記帳）用這個，不會重跑排程 */
-const PAGE_V=59;
+const PAGE_V=60;
 let SCHED_KEEP=null;
 const isOldReels=p=>!p.type&&p.repeat&&/拍\s*reels/i.test(p.title||"")&&p.from!=="新固定排程";
 let autoBusy=false,autoDone=false;
