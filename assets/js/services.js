@@ -68,7 +68,9 @@ const CHAT_ADDONS = [
 ];
 
 // 離世溝通裡有選超度的方案（只要超度、溝通＋超度、溝通＋超度＋似顏繪）
-const HAS_SALV = st => /^salvation/.test(st.plan || ""); // 選了「離世溝通＋超度」
+const HAS_SALV = st => /^salvation/.test(st.plan || ""); // 選了「離世溝通＋超度」或「單獨超度」
+const SALV_ALONE = st => st.plan === "salvationAlone"; // 單獨超度（不含溝通，例如之前已經做過離世溝通）
+const NOT_ALONE = st => !SALV_ALONE(st);
 
 // 超度做完會拿到的東西
 const SALV_GETS = ["道長的返圖", "針對懺悔書，道長給的一段簡短溝通內容與狀況回報", "超度之後的轉世方向（要真的送走了才有）", "道長為毛孩進行點燈儀式"];
@@ -82,6 +84,9 @@ const ADD_CHAODU = { key: "chaodu", label: "🕯️ 動物超度", price: 5000, 
   ["你會拿到", ["一頁超度報告", "超度之後的轉世方向（要真的送走了才有）", "超度符或點燈（看當次安排）"]],
   ["要準備", ["給牠的一封信（懺悔信、原諒信、感謝信都可以）", "貢品另外自費：溝通時會先問小動物需不需要元寶、蓮花等，問清楚再跟你說"]],
   ["完成時間", ["要等道長排日子，無法固定"]]] };
+// 單獨超度：沒有溝通，貢品由 Yura 自己去問小動物
+const CHAODU_ALONE_INFO = ADD_CHAODU.info.map(([t, items]) => [t, t === "要準備"
+  ? ["給牠的一封信（懺悔信、原諒信、感謝信都可以）", "貢品另外自費：Yura 會負責去問小動物需不需要元寶、蓮花等，問清楚再跟你說"] : items]);
 const ADD_LIFE = { key: "life", label: "🔮 生死與轉世確認", price: 666, info: [
   ["適合", ["走失或送養後沒消息，想知道牠還在不在", "新來的這隻，想知道是不是以前那隻回來了"]],
   ["做法二選一", ["奇門遁甲：想要道長多講一些、心裡需要安慰", "打聖杯：只想知道是或否"]],
@@ -171,15 +176,18 @@ export const SERVICES = {
       { key: "basic", label: "離世溝通", meta: "30 分鐘", price: 2200, includes: ["提供錄音或文字紀錄"] },
       { key: "salvation", label: "離世溝通＋超度", meta: "30 分鐘", price: 7200,
         desc: "超度要先靠溝通了解牠，再跟你解釋。", info: ADD_CHAODU.info,
-        includes: ["提供錄音或文字紀錄"] }
-    ]),
+        includes: ["提供錄音或文字紀錄"] },
+      { key: "salvationAlone", label: "單獨超度", meta: "不含溝通", price: 5000, noSlot: true, noMethod: true,
+        desc: "只要超度、不用再溝通（例如之前已經做過離世溝通）。", info: CHAODU_ALONE_INFO }
+    ], ["salvationAlone"]),
+    soloTitle: "不加似顏繪",
     methods: ["照片＋視訊", "照片＋語音", "照片＋文字"],
     methodHint: "視訊與語音都會同步錄音並提供錄音紀錄。",
     addons: [
-      ...DEC_PET_ADDONS, ...ART_MORE,
-      ADD_LIFE, ADD_FU, // 超度只能跟溝通一起，放在方案「離世溝通＋超度」
-      ...EXT_ADDONS,
-      ...CHAT_ADDONS
+      ...DEC_PET_ADDONS.map(a => ({ ...a, showIf: NOT_ALONE })), ...ART_MORE,
+      ADD_LIFE, ADD_FU, // 超度放在方案「離世溝通＋超度」「單獨超度」
+      ...EXT_ADDONS.map(a => ({ ...a, showIf: NOT_ALONE })),
+      ...CHAT_ADDONS.map(a => ({ ...a, showIf: NOT_ALONE }))
     ],
     mustKnow: [
       "離世後記憶會逐漸模糊，這是正常的。請不要用生前細節反覆驗證我有沒有連上——如果一定需要這樣驗證，建議先不要預約。",
@@ -199,9 +207,11 @@ export const SERVICES = {
         hint: "如果最想了解的是轉世相關問題，建議在火化與法事完成之後再溝通，資訊會更完整穩定。" },
       { key: "morePets", label: "其他一起溝通的毛孩", type: "textarea", required: MORE_DEC, showIf: MORE_DEC,
         placeholder: "每隻寫：名字、品種與年齡、離世的日期時間" },
-      { key: "questions", label: "想詢問的內容", type: "textarea", required: true, placeholder: "最重要的問題請放在前面" },
-      { key: "salvationNote", type: "note", showIf: HAS_SALV,
+      { key: "questions", label: "想詢問的內容", type: "textarea", required: NOT_ALONE, showIf: NOT_ALONE, placeholder: "最重要的問題請放在前面" },
+      { key: "salvationNote", type: "note", showIf: st => HAS_SALV(st) && NOT_ALONE(st),
         text: "🕯️【動物超度・請提供以下資料】老師會依照這些資料進行事前確認與儀式準備，資料只會用在這次的超度。溝通時我會問小動物需不需要元寶、蓮花或其他東西，問清楚再跟你說，貢品另外自費。" },
+      { key: "salvationAloneNote", type: "note", showIf: SALV_ALONE,
+        text: "🕯️【單獨超度・請提供以下資料】這個方案只有超度，不含溝通。老師會依照這些資料進行事前確認與儀式準備，資料只會用在這次的超度。小動物需不需要元寶、蓮花或其他東西，Yura 會負責去問牠，問清楚再跟你說，貢品另外自費。" },
       { key: "salvAgree", type: "agree", label: "超度須知（選了超度要每一條都勾選）", showIf: HAS_SALV, items: [
         "超度不是強制，沒有做也不代表對不起牠；這是儀式，不是寵物溝通。",
         "老師會先確認毛孩狀態，還沒準備好會先等待，完成時間無法固定。",
