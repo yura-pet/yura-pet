@@ -617,12 +617,14 @@ function rCat(){
 const BUCKETS=[
  ["biz","事業支出","var(--c3)","工作帳戶","pct"],
  ["tax","稅和預備金","var(--c2)","工作帳戶","pct"],
- ["shared","共同帳戶（家用和生活）","var(--c4)","共同帳戶","month"],
- ["food","每週飯錢（現金）","var(--c6)","現金","week"],
  ["filial","孝親費","var(--c5)","給爸媽","month"],
+ ["food","每週飯錢（現金）","var(--c6)","現金","week"],
+ ["shared","共同帳戶（家用和生活）","var(--c4)","共同帳戶","month"],
  ["hongbao","紅包基金","#e07a5f","存款帳戶","month"],
  ["save","存款","var(--c1)","存款帳戶","rest"]];
 const OUTB=BUCKETS.map(b=>b[0]);
+const LD_ORDER=["filial","food","shared","hongbao"];
+const sMoney=n=>n<0?"不夠 "+money(-n):money(n);
 const SOURCES=["溝通","似顏繪","其他"];
 let moneyTab="ledger",ldMonth=today().slice(0,7);
 const LDSET_ID="ledger_settings";
@@ -640,8 +642,8 @@ function ldMonthCalc(m,st){
   const biz=Math.round(inc*st.bizPct/100),tax=Math.round(inc*st.taxPct/100);
   let rest=Math.max(inc-biz-tax,0);
   const want=ldWant(st,m),alloc={biz,tax},short={};
-  // 剩下的照順序補：共同帳戶 → 飯錢 → 孝親費 → 紅包基金，最後全部進存款
-  for(const k of ["shared","food","filial","hongbao"]){const g=Math.min(want[k],rest);alloc[k]=g;rest-=g;short[k]=want[k]-g}
+  // 剩下的照順序補：孝親費 → 飯錢 → 共同帳戶 → 紅包基金，最後全部進存款
+  for(const k of LD_ORDER){const g=Math.min(want[k],rest);alloc[k]=g;rest-=g;short[k]=want[k]-g}
   alloc.save=rest;
   const spent={};OUTB.forEach(k=>spent[k]=0);
   E.filter(e=>e.io==="out").forEach(e=>{spent[bkOf(e)]+=Number(e.amount||0)});
@@ -676,7 +678,7 @@ function rLedger(){
     return `<div class="bkrow"><div class="bh"><b><span class="dot" style="background:${col}"></span> ${n}</b><span class="left ${left<0?"neg":""}">${left<0?"超支 "+money(-left):"剩 "+money(left)}</span></div>
       <div class="bn">${esc(acc)}・分到 ${money(a)}・花了 ${money(sp)}・${esc(note)}</div><div class="bar"><i class="${sp>a?"over":""}" style="width:${pct}%;${sp>a?"":"background:"+col}"></i></div></div>`}).join("");
   const A=r.alloc;
-  const moves=[["留在工作帳戶",A.biz+A.tax,"事業支出＋預備金"],["轉到共同帳戶",A.shared,"家用和生活"],["領現金當飯錢",A.food,st.foodWeek?`每週領 ${money(st.foodWeek)}`:""],["給孝親費",A.filial,""],["轉到存款帳戶",A.hongbao+A.save,`紅包基金 ${money(A.hongbao)}＋存款 ${money(A.save)}`]];
+  const moves=[["留在工作帳戶",A.biz+A.tax,"事業支出＋預備金"],["給孝親費",A.filial,""],["領現金當飯錢",A.food,st.foodWeek?`每週領 ${money(st.foodWeek)}`:""],["轉到共同帳戶",A.shared,"家用和生活"],["轉到存款帳戶",A.hongbao+A.save,`紅包基金 ${money(A.hongbao)}＋存款 ${money(A.save)}`]];
   const byDay={};r.E.slice().sort((a,b)=>(b.date||"")<(a.date||"")?-1:(b.date||"")>(a.date||"")?1:(b.createdAt||0)-(a.createdAt||0)).forEach(e=>{(byDay[e.date]=byDay[e.date]||[]).push(e)});
   const list=Object.keys(byDay).map(d=>`<div class="ldday">${md(d)} 星期${WK[pd(d).getDay()]}</div>`+byDay[d].map(e=>{const bn=(BUCKETS.find(b=>b[0]===bkOf(e))||[])[1];
     return `<div class="ldrow" data-ldedit="${e.id}"><div><div class="tt">${e.io==="in"?"收入・"+esc(e.source||"其他"):"支出・"+esc(bn)}</div>${e.note?`<div class="meta">${esc(e.note)}</div>`:""}</div><div class="amt ${e.io==="in"?"in":""}">${e.io==="in"?"+":"−"}${money(e.amount)}</div></div>`}).join("")).join("");
@@ -688,8 +690,8 @@ function rLedger(){
         <div class="big ${wl!==null&&wl<0?"neg":""}" style="${wl!==null&&wl<0?"color:var(--red)":""}">${wl===null?"還沒設":wl<0?"超支 "+money(-wl):money(wl)}</div>
         <div class="small muted">${wl===null?"填每週飯錢後，這裡會顯示這週還能花多少":`每週 ${money(wf.week)}，這週花了 ${money(wf.sp)}`}</div>
         <div class="ldbtns" style="margin-top:10px"><button class="sm pri" data-act="ldNew" data-io="out" data-b="food">＋ 記飯錢</button></div></div>
-      <div class="card"><div class="muted small">紅包基金累積</div><div class="big">${money(cum.hongbao)}</div>
-        <div class="small muted">每月存 ${st.hongbao===null?"（還沒填）":money(st.hongbao)}・稅和預備金累積 ${money(cum.tax)}・存款累積 ${money(cum.save)}</div></div>
+      <div class="card"><div class="muted small">紅包基金累積</div><div class="big" style="${cum.hongbao<0?"color:var(--red)":""}">${sMoney(cum.hongbao)}</div>
+        <div class="small muted">每月存 ${st.hongbao===null?"（還沒填）":money(st.hongbao)}・稅和預備金累積 ${sMoney(cum.tax)}・存款累積 ${sMoney(cum.save)}</div></div>
     </div>
     <div class="grid g2">
       <div class="card">
@@ -700,7 +702,7 @@ function rLedger(){
         ${moves.map(([n,v,s])=>`<div class="rv"><div><div class="tt">${n}</div>${s?`<div class="meta">${esc(s)}</div>`:""}</div><div class="amt">${money(v)}</div></div>`).join("")}
         <h2 style="margin-top:18px">每個桶 <button class="sm" data-act="ldSet">改比例和金額</button></h2>
         ${rows}
-        <div class="small muted" style="margin-top:10px">分法：收入先留事業支出 ${st.bizPct}% 和稅和預備金 ${st.taxPct}%，剩下的照順序補共同帳戶、飯錢、孝親費、紅包基金，最後全部進存款。</div>
+        <div class="small muted" style="margin-top:10px">分法：收入先留事業支出 ${st.bizPct}% 和稅和預備金 ${st.taxPct}%，剩下的照順序補孝親費、飯錢、共同帳戶、紅包基金，最後全部進存款。收入不夠的月份，排後面的會先不夠。</div>
       </div>
       <div class="grid" style="align-content:start">
         ${bks.length?`<div class="card"><h2>後台已付款、還沒記的</h2><p class="small muted" style="margin:-4px 0 8px">按「記進來」會先打開表單，金額妳確認過再存。</p>${bks.map(x=>`<div class="rv"><div><div class="tt">${esc(x.b.customerName||"客人")}${x.b.pet?"・"+esc(x.b.pet):""}</div><div class="meta"><span>${mds(x.d)}</span><span>${esc(x.b.service||"")}</span></div></div><div class="amt">${money(x.left)}</div><div class="acts"><button class="sm pri" data-act="ldBk" data-id="${x.b.id}">記進來</button><button class="sm ghost" data-act="ldSkipBk" data-id="${x.b.id}">不用記</button></div></div>`).join("")}</div>`:""}
@@ -723,10 +725,10 @@ function ledgerModal(e){
 function ldSetModal(){
   const st=ldSet();const f=(n,l,v,ph)=>`<label>${l}<input name="${n}" type="number" inputmode="numeric" min="0" step="1" value="${esc(v??"")}" placeholder="${ph||"還沒填"}"></label>`;
   openModal(`<h3>比例和金額</h3><form class="form" id="mf">
-    <p class="small muted" style="margin:0">收入先留事業支出和稅和預備金的比例在工作帳戶，剩下的照順序補共同帳戶、飯錢、孝親費、紅包基金，其餘都進存款。</p>
+    <p class="small muted" style="margin:0">收入先留事業支出和稅和預備金的比例在工作帳戶，剩下的照順序補孝親費、飯錢、共同帳戶、紅包基金，其餘都進存款。</p>
     <div class="two"><label>事業支出（收入的 %）<input name="biz" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="${esc(st.bizPct)}" required></label><label>稅和預備金（收入的 %）<input name="tax" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="${esc(st.taxPct)}" required></label></div>
-    <div class="two">${f("shared","共同帳戶（每月 NT$）",st.shared)}${f("foodWeek","飯錢（每週 NT$，領現金）",st.foodWeek)}</div>
-    <div class="two">${f("filial","孝親費（每月 NT$）",st.filial)}${f("hongbao","紅包基金（每月存 NT$）",st.hongbao)}</div>
+    <div class="two">${f("filial","孝親費（每月 NT$）",st.filial)}${f("foodWeek","飯錢（每週 NT$，領現金）",st.foodWeek)}</div>
+    <div class="two">${f("shared","共同帳戶（每月 NT$）",st.shared)}${f("hongbao","紅包基金（每月存 NT$）",st.hongbao)}</div>
     <div class="mfoot"><button type="button" data-act="close">取消</button><button class="pri" type="submit">儲存</button></div></form>`);
   $("#mf").onsubmit=ev=>{ev.preventDefault();const b=Number(val("biz")),t=Number(val("tax"));
     if(!(b>=0&&t>=0)||b+t>100){toast("兩個比例加起來不能超過 100%");return}
