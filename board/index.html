@@ -639,7 +639,7 @@ const LDSET_ID="ledger_settings";
 const dflt=(v,d)=>v===undefined?d:v;
 // 金額都存在妳登入後才看得到的資料裡，網站程式碼不放妳的數字
 function ldSet(){const x=items.get(LDSET_ID)||{};return{bizPct:dflt(x.bizPct,15),taxPct:dflt(x.taxPct,10),shared:dflt(x.shared,0),sharedFrom:dflt(x.sharedFrom,""),
-  together:dflt(x.together,0),soloWeek:dflt(x.soloWeek,0),wallet:dflt(x.wallet,1000),hongbaoGoal:dflt(x.hongbaoGoal,0),hongbaoBy:dflt(x.hongbaoBy,""),filialOn:!!x.filialOn,filial:dflt(x.filial,0),skipBk:x.skipBk||{},filled:!!x.v2,cash:x.cash||{},hbLog:x.hbLog||{},soloWk:x.soloWk||{},bankBal:x.bankBal||{},xferDone:x.xferDone||{},xferExtra:x.xferExtra||{},xferFree:dflt(x.xferFree,4),hongbaoFrom:x.hongbaoFrom||"",lifeXfer:dflt(x.lifeXfer,0),
+  together:dflt(x.together,0),soloWeek:dflt(x.soloWeek,0),wallet:dflt(x.wallet,1000),hongbaoGoal:dflt(x.hongbaoGoal,0),hongbaoBy:dflt(x.hongbaoBy,""),filialOn:!!x.filialOn,filial:dflt(x.filial,0),skipBk:x.skipBk||{},filled:!!x.v2,cash:x.cash||{},hbLog:x.hbLog||{},soloWk:x.soloWk||{},bankBal:x.bankBal||{},xferDone:x.xferDone||{},xferExtra:x.xferExtra||{},xferFree:dflt(x.xferFree,4),hongbaoFrom:x.hongbaoFrom||"",lifeXfer:dflt(x.lifeXfer,0),lifeFrom:x.lifeFrom||"",foodMonth:x.foodMonth||{},
   debts:Array.isArray(x.debts)?x.debts:(N(x.debtTotal)?[{id:"d1",name:"",total:N(x.debtTotal),at:x.debtAt||"",monthly:N(x.debtMonth)}]:[]),acct:x.acct||{},avg:dflt(x.avg,2300),fixed:Array.isArray(x.fixed)?x.fixed:[],bills:Array.isArray(x.bills)?x.bills:[]}}
 const ACCT_FB={debt:"work",save:"work"};
 const acctReal=(st,k)=>!(st.acct||{})[k]&&ACCT_FB[k]&&(st.acct||{})[ACCT_FB[k]]?ACCT_FB[k]:k;
@@ -662,7 +662,7 @@ function xferList(st,m){
   if(W.shared)L.push({k:"shared",name:"轉進"+acctName(st,"shared"),amt:W.shared});
   const g={};st.debts.filter(debtActive).forEach(d=>{const v=debtMonthly(d)&&(!d.at||m>=d.at.slice(0,7))?Math.min(debtMonthly(d),debtLeft(st,d,m+"-01")):0;if(!v)return;const c=String(d.name||"還款").trim().split(/\s+/)[0];(g[c]=g[c]||{amt:0,n:[],day:0}).amt+=v;g[c].n.push(d.name||"");if(N(d.day)&&(!g[c].day||N(d.day)<g[c].day))g[c].day=N(d.day)});
   Object.entries(g).forEach(([c,x])=>L.push({k:"debt:"+c,name:"繳 "+c+" 卡費",amt:x.amt,note:(x.day?`${x.day} 號前・`:"")+x.n.join("、")}));
-  if(N(st.lifeXfer)||W.together+W.solo)L.push({k:"life",name:"轉進"+acctName(st,"life")+"（飯錢）",amt:N(st.lifeXfer)||W.together+W.solo});
+  if(!(st.lifeFrom&&m<st.lifeFrom.slice(0,7))&&(N(st.lifeXfer)||W.together+W.solo))L.push({k:"life",name:"轉進"+acctName(st,"life")+"（飯錢）",amt:N(st.lifeXfer)||W.together+W.solo});
   return L;
 }
 const mAdd=(m,n)=>{const[y,mm]=m.split("-").map(Number);const d=new Date(y,mm-1+n,1);return d.getFullYear()+"-"+pad(d.getMonth()+1)};
@@ -688,7 +688,8 @@ const daysTo=d=>Math.round((pd(d)-pd(today()))/864e5);
 function hbMonthsLeft(m,st){const by=(st.hongbaoBy||"").slice(0,7);if(!by||m>by)return 0;if(st.hongbaoFrom&&m<st.hongbaoFrom.slice(0,7))return 0;let n=0;for(let x=m;x<by;x=mAdd(x,1))n++;return Math.max(n,1)}
 function ldMonthWant(m,st,hbBal){
   const left=hbMonthsLeft(m,st);
-  return{shared:st.sharedFrom&&m<st.sharedFrom?0:N(st.shared),together:N(st.together),solo:soloMonthWant(m,st),
+  const fm=(st.foodMonth||{})[m]||{};
+  return{shared:st.sharedFrom&&m<st.sharedFrom?0:N(st.shared),together:fm.together!==undefined?N(fm.together):N(st.together),solo:fm.solo!==undefined?N(fm.solo):soloMonthWant(m,st),
     hongbao:left?Math.ceil(Math.max(N(st.hongbaoGoal)-hbBal,0)/left):0,filial:st.filialOn?N(st.filial):0,bill:st.bills.filter(b=>billMonth(b)===m).reduce((a,b)=>a+N(b.amount),0),debt:debtWant(st,m),fixed:st.fixed.reduce((a,f)=>a+N(f.monthly),0)};
 }
 // 從第一筆記帳的月份一路算到 m（紅包基金和存款要累積）
@@ -732,9 +733,9 @@ function rLedger(){
   const outIn=(k,a,b)=>ldEntries().filter(e=>e.io==="out"&&bkOf(e)===k&&e.date>=a&&e.date<=b);
   const sum=L=>L.reduce((x,e)=>x+N(e.amount),0);
   const m0=tm+"-01",m1=tm+"-"+pad(mDays(tm));
-  const tgL=outIn("together",m0,m1),tgLeft=N(st.together)-sum(tgL);
+  const fmT=(st.foodMonth||{})[tm]||{},tgWant=fmT.together!==undefined?N(fmT.together):N(st.together);const tgL=outIn("together",m0,m1),tgLeft=tgWant-sum(tgL);
   const SP=soloPeriod(t,st),wk0=SP.from,wk1=SP.to;
-  const soloBase=N(st.soloWeek),soloWeek=SP.amt,soloMonth=soloMonthWant(tm,st),soloW=sum(outIn("solo",wk0,wk1)),soloM=sum(outIn("solo",m0,m1)),soloToday=sum(outIn("solo",t,t));
+  const soloBase=N(st.soloWeek),soloWeek=SP.amt,soloMonth=fmT.solo!==undefined?N(fmT.solo):soloMonthWant(tm,st),soloW=sum(outIn("solo",wk0,wk1)),soloM=sum(outIn("solo",m0,m1)),soloToday=sum(outIn("solo",t,t));
   // 現金現在剩多少：妳自己點一點錢包後填（小錢包兩人共用，記餘額就好）
   const cashLine=(k,n)=>{const c=st.cash[k];return `<div class="small" style="margin-top:6px">${n}現在剩 <b>${c&&c.amt!==undefined&&c.amt!==""?money(c.amt):"還沒填"}</b>${c&&c.at?`（${mds(c.at)} 記的）`:""} <button class="sm ghost" data-act="ldCash" style="min-height:30px;padding:0 8px">更新</button></div>`};
   // 紅包
@@ -785,7 +786,7 @@ function rLedger(){
         <div class="ldbtns" style="margin-top:10px"><button class="sm pri" data-act="ldNew" data-io="out" data-b="solo">＋ 記自己吃</button><button class="sm" data-act="ldSoloWk" data-wk="${wk0}">這週改金額</button></div></div>
       <div class="card"><div class="muted small">一起吃（小錢包）：這個月還剩</div>
         <div class="big" style="${tgLeft<0?"color:var(--red)":""}">${tgLeft<0?"超過 "+money(-tgLeft):money(tgLeft)}</div>
-        <div class="small muted">每月 ${money(st.together)}・這個月放了 ${tgL.length} 次，共 ${money(sum(tgL))}</div>
+        <div class="small muted">${fmT.together!==undefined?`這個月 ${money(tgWant)}（之後每月 ${money(st.together)}）`:`每月 ${money(st.together)}`}・這個月放了 ${tgL.length} 次，共 ${money(sum(tgL))}</div>
         ${cashLine("pouch","小錢包")}
         <div class="ldbtns" style="margin-top:10px"><button class="sm pri" data-act="ldWallet">我放進小錢包 ${money(st.wallet)}</button></div></div>
       <div class="card"><div class="muted small">紅包基金${st.hongbaoBy?`（${md(st.hongbaoBy)} 前）`:""}</div>
@@ -867,7 +868,7 @@ function ldFixedModal(){
     put({...cur,kind:"ledgerset",id:LDSET_ID,fixed:out});closeModal();render(true);toast("已儲存")};
 }
 // 貼上設定：Claude 在對話裡給妳一段 YURA-LEDGER 開頭的文字，貼進來就把金額填好（數字不放在網站程式碼裡）
-const LD_IMPORT_KEYS=["bizPct","taxPct","shared","sharedFrom","together","soloWeek","wallet","hongbaoGoal","hongbaoBy","filialOn","filial","avg","acct","debts","fixed","cash","soloWk","hbLog","bankBal","bills","xferExtra","xferFree","hongbaoFrom","lifeXfer"];
+const LD_IMPORT_KEYS=["bizPct","taxPct","shared","sharedFrom","together","soloWeek","wallet","hongbaoGoal","hongbaoBy","filialOn","filial","avg","acct","debts","fixed","cash","soloWk","hbLog","bankBal","bills","xferExtra","xferFree","hongbaoFrom","lifeXfer","lifeFrom","foodMonth"];
 const st0bills=()=>ldSet().bills;
 function ldImportModal(){
   openModal(`<h3>貼上設定</h3><form class="form" id="mf"><p class="small muted" style="margin:0">把 Claude 給妳的那段文字（開頭是 YURA-LEDGER）整段貼進來，按「套用」。之後還是可以在「改金額」「改還款」自己改。</p>
@@ -882,6 +883,8 @@ function ldImportModal(){
     for(const k of ["bizPct","taxPct","shared","together","soloWeek","wallet","hongbaoGoal","filial","avg"])if(k in pick&&!okNum(pick[k])){msg.textContent="裡面有讀不懂的數字";return}
     for(const k of ["sharedFrom","hongbaoBy","hongbaoFrom"])if(k in pick)pick[k]=String(pick[k]).slice(0,10);
     if("lifeXfer" in pick&&!okNum(pick.lifeXfer))delete pick.lifeXfer;
+    if("lifeFrom" in pick)pick.lifeFrom=String(pick.lifeFrom).slice(0,7);
+    if("foodMonth" in pick){const o={...(ldSet().foodMonth||{})};for(const[k,v]of Object.entries(pick.foodMonth&&typeof pick.foodMonth==="object"?pick.foodMonth:{})){if(!/^\d{4}-\d{2}$/.test(k)||!v||typeof v!=="object")continue;const x={};for(const f of ["together","solo"])if(okNum(v[f])&&v[f]!=="")x[f]=v[f];o[k]=x}pick.foodMonth=o}
     if("filialOn" in pick)pick.filialOn=!!pick.filialOn;
     const cleanMap=(o,re)=>Object.fromEntries(Object.entries(o&&typeof o==="object"?o:{}).filter(([k,v])=>re.test(k)&&okNum(v)).slice(0,60));
     if("soloWk" in pick){const o={...(ldSet().soloWk||{})};for(const[k,v]of Object.entries(pick.soloWk&&typeof pick.soloWk==="object"?pick.soloWk:{})){if(!/^\d{4}-\d{2}-\d{2}$/.test(k))continue;if(v===null){delete o[k];continue}if(okNum(v))o[k]=v;else if(v&&typeof v==="object"&&okNum(v.amt))o[k]={amt:v.amt,weeks:Math.max(1,Math.min(4,Math.round(Number(v.weeks)||1)))}}pick.soloWk=o}
@@ -1707,7 +1710,7 @@ function schedPlan(rows){
 const wdTxt=x=>x[4]==="daily"?"每天":x[4]==="weekly"?"每週"+x[5].map(i=>WK[i]).join("、"):mds(x[0]);
 const SCHED_V=43;
 /* 頁面版本：改頁面（例如記帳）用這個，不會重跑排程 */
-const PAGE_V=66;
+const PAGE_V=67;
 let SCHED_KEEP=null;
 const isOldReels=p=>!p.type&&p.repeat&&/拍\s*reels/i.test(p.title||"")&&p.from!=="新固定排程";
 let autoBusy=false,autoDone=false;
