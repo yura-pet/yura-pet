@@ -675,8 +675,13 @@ const N=v=>Number(v||0)||0;
 const hbSavedBefore=(m,st)=>Object.entries(st.hbLog||{}).filter(([k])=>k<m).reduce((a,[,v])=>a+N(v),0);
 const hbSavedAll=st=>Object.values(st.hbLog||{}).reduce((a,v)=>a+N(v),0);
 // 自己吃：某一週（從週日開始）可以領多少，有特別改的週照改的
-const soloAmt=(wk0,st)=>{const o=(st.soloWk||{})[wk0];return o!==undefined&&o!==""?N(o):N(st.soloWeek)};
-function soloMonthWant(m,st){let v=Math.round(N(st.soloWeek)*mDays(m)/7);for(const[k,o]of Object.entries(st.soloWk||{}))if(k.slice(0,7)===m&&o!==""&&o!==undefined)v-=N(st.soloWeek)-N(o);return Math.max(v,0)}
+// 特別改的週：數字＝只改那一週；{amt,weeks}＝一次領、用好幾週
+const soloOv=o=>o===undefined||o===null||o===""?null:typeof o==="object"?{amt:N(o.amt),weeks:Math.max(1,Math.min(4,N(o.weeks)||1))}:{amt:N(o),weeks:1};
+function soloPeriod(t,st){const wk0=addDays(t,-pd(t).getDay());
+  for(let back=0;back<4;back++){const s0=addDays(wk0,-7*back),o=soloOv((st.soloWk||{})[s0]);if(o&&o.weeks>back)return{from:s0,to:addDays(s0,7*o.weeks-1),amt:o.amt,weeks:o.weeks,custom:true}}
+  return{from:wk0,to:addDays(wk0,6),amt:N(st.soloWeek),weeks:1,custom:false}}
+const soloAmt=(wk0,st)=>soloPeriod(wk0,st).amt;
+function soloMonthWant(m,st){let v=Math.round(N(st.soloWeek)*mDays(m)/7);for(const[k,o0]of Object.entries(st.soloWk||{})){const o=soloOv(o0);if(o&&k.slice(0,7)===m)v-=N(st.soloWeek)*o.weeks-o.amt}return Math.max(v,0)}
 // 帳單：記下來的那個月就要從收入留出來（排在最前面）
 const billMonth=b=>(b.from||b.due||"").slice(0,7);
 const daysTo=d=>Math.round((pd(d)-pd(today()))/864e5);
@@ -728,8 +733,8 @@ function rLedger(){
   const sum=L=>L.reduce((x,e)=>x+N(e.amount),0);
   const m0=tm+"-01",m1=tm+"-"+pad(mDays(tm));
   const tgL=outIn("together",m0,m1),tgLeft=N(st.together)-sum(tgL);
-  const wk0=addDays(t,-pd(t).getDay()),wk1=addDays(wk0,6);
-  const soloBase=N(st.soloWeek),soloWeek=soloAmt(wk0,st),soloMonth=soloMonthWant(tm,st),soloW=sum(outIn("solo",wk0,wk1)),soloM=sum(outIn("solo",m0,m1)),soloToday=sum(outIn("solo",t,t));
+  const SP=soloPeriod(t,st),wk0=SP.from,wk1=SP.to;
+  const soloBase=N(st.soloWeek),soloWeek=SP.amt,soloMonth=soloMonthWant(tm,st),soloW=sum(outIn("solo",wk0,wk1)),soloM=sum(outIn("solo",m0,m1)),soloToday=sum(outIn("solo",t,t));
   // 現金現在剩多少：妳自己點一點錢包後填（小錢包兩人共用，記餘額就好）
   const cashLine=(k,n)=>{const c=st.cash[k];return `<div class="small" style="margin-top:6px">${n}現在剩 <b>${c&&c.amt!==undefined&&c.amt!==""?money(c.amt):"還沒填"}</b>${c&&c.at?`（${mds(c.at)} 記的）`:""} <button class="sm ghost" data-act="ldCash" style="min-height:30px;padding:0 8px">更新</button></div>`};
   // 紅包
@@ -773,9 +778,9 @@ function rLedger(){
       ${fr&&used>fr?`<div class="small" style="color:var(--red);margin-top:4px">超過免費次數，可能會收手續費</div>`:fr?`<div class="small muted" style="margin-top:4px">每月 1 號重新算</div>`:""}</div>`})()}
     ${st.filled?"":`<div class="hint"><b>先填一次金額</b><div class="small">共同帳戶每月多少、從哪個月開始，一起吃和自己吃的飯錢每月多少，紅包目標和要存滿的日子。填好之後，每筆收入會照順序分好。</div><div class="small" style="margin-top:6px">按上面的「貼上 Claude 給的設定」，或「改金額」自己填。</div></div>`}
     <div class="grid g2" style="margin-bottom:16px">
-      <div class="card"><div class="muted small">自己吃：這週還剩（${mds(wk0)}–${mds(wk1)}）</div>
+      <div class="card"><div class="muted small">自己吃：${SP.weeks>1?"這次":"這週"}還剩（${mds(wk0)}–${mds(wk1)}）</div>
         <div class="big" style="${soloWeek-soloW<0?"color:var(--red)":""}">${soloWeek-soloW<0?"超過 "+money(soloW-soloWeek):money(soloWeek-soloW)}</div>
-        <div class="small muted">${soloWeek!==soloBase?`這週領 ${money(soloWeek)}・之後每週日領 ${money(soloBase)}`:`每週日領 ${money(soloWeek)}`}・今天花了 ${money(soloToday)}・這個月還剩 ${sMoney(soloMonth-soloM)}</div>
+        <div class="small muted">${SP.custom?`這次領 ${money(soloWeek)}，用到 ${mds(wk1)}・之後每週日領 ${money(soloBase)}`:`每週日領 ${money(soloWeek)}`}・今天花了 ${money(soloToday)}・這個月還剩 ${sMoney(soloMonth-soloM)}</div>
         ${cashLine("mine","我的錢包")}
         <div class="ldbtns" style="margin-top:10px"><button class="sm pri" data-act="ldNew" data-io="out" data-b="solo">＋ 記自己吃</button><button class="sm" data-act="ldSoloWk" data-wk="${wk0}">這週改金額</button></div></div>
       <div class="card"><div class="muted small">一起吃（小錢包）：這個月還剩</div>
@@ -879,7 +884,7 @@ function ldImportModal(){
     if("lifeXfer" in pick&&!okNum(pick.lifeXfer))delete pick.lifeXfer;
     if("filialOn" in pick)pick.filialOn=!!pick.filialOn;
     const cleanMap=(o,re)=>Object.fromEntries(Object.entries(o&&typeof o==="object"?o:{}).filter(([k,v])=>re.test(k)&&okNum(v)).slice(0,60));
-    if("soloWk" in pick)pick.soloWk={...(ldSet().soloWk||{}),...cleanMap(pick.soloWk,/^\d{4}-\d{2}-\d{2}$/)};
+    if("soloWk" in pick){const o={...(ldSet().soloWk||{})};for(const[k,v]of Object.entries(pick.soloWk&&typeof pick.soloWk==="object"?pick.soloWk:{})){if(!/^\d{4}-\d{2}-\d{2}$/.test(k))continue;if(v===null){delete o[k];continue}if(okNum(v))o[k]=v;else if(v&&typeof v==="object"&&okNum(v.amt))o[k]={amt:v.amt,weeks:Math.max(1,Math.min(4,Math.round(Number(v.weeks)||1)))}}pick.soloWk=o}
     if("bankBal" in pick){const o={...(ldSet().bankBal||{})};for(const[k,x]of Object.entries(pick.bankBal&&typeof pick.bankBal==="object"?pick.bankBal:{}))if(ACCTS.some(a=>a[0]===k)&&x&&typeof x.amt==="number"&&isFinite(x.amt)){o[k]={amt:Math.round(x.amt),at:String(x.at||today()).slice(0,10)};if(x.locked){o[k].locked=true;if(typeof x.note==="string")o[k].note=x.note.slice(0,30)}};pick.bankBal=o}
     if("bills" in pick){const ok=new Set(st0bills().map(b=>b.id));const L=(Array.isArray(pick.bills)?pick.bills:[]).filter(x=>x&&typeof x==="object").slice(0,20).map((x,i)=>({id:String(x.id||"b"+uid()+i).slice(0,20),name:String(x.name||"帳單").slice(0,30),amount:okNum(x.amount)&&x.amount!==""?Math.round(x.amount):0,due:String(x.due||"").slice(0,10),acct:ACCTS.some(a=>a[0]===x.acct)?x.acct:"life",from:String(x.from||today().slice(0,7)).slice(0,7)}));
       pick.bills=st0bills().concat(L.filter(b=>!ok.has(b.id)))}
@@ -962,13 +967,14 @@ function ldHbModal(){
     put({...cur,kind:"ledgerset",id:LDSET_ID,hbLog:{...(cur.hbLog||{}),[m]:v}});closeModal();render(true);toast("記好了")};
 }
 function ldSoloWkModal(wk){
-  const st=ldSet();if(!/^\d{4}-\d{2}-\d{2}$/.test(wk||""))return;const o=(st.soloWk||{})[wk];
-  openModal(`<h3>這週自己吃（${mds(wk)} 起）</h3><form class="form" id="mf">
-    <p class="small muted" style="margin:0">只改這一週。平常每週日領 ${money(st.soloWeek)}，在「改金額」裡改。</p>
-    <label>這週可以用（NT$）<input name="amt" type="number" inputmode="numeric" min="0" step="1" value="${o!==undefined?esc(o):N(st.soloWeek)}"></label>
+  const st=ldSet();if(!/^\d{4}-\d{2}-\d{2}$/.test(wk||""))return;const o=soloOv((st.soloWk||{})[wk]);
+  openModal(`<h3>自己吃（${mds(wk)} 起）</h3><form class="form" id="mf">
+    <p class="small muted" style="margin:0">只改這一次。平常每週日領 ${money(st.soloWeek)}，在「改金額」裡改。</p>
+    <div class="two"><label>這次可以用（NT$）<input name="amt" type="number" inputmode="numeric" min="0" step="1" value="${o?o.amt:N(st.soloWeek)}"></label>
+    <label>用幾週<select name="weeks">${[1,2,3].map(n=>`<option value="${n}" ${(o?o.weeks:1)===n?"selected":""}>${n} 週（到 ${mds(addDays(wk,7*n-1))}）</option>`).join("")}</select></label></div>
     <div class="mfoot"><button type="button" data-act="close">取消</button><button class="pri" type="submit">儲存</button></div></form>`);
   $("#mf").onsubmit=ev=>{ev.preventDefault();const v=val("amt");const cur=items.get(LDSET_ID)||{kind:"ledgerset",id:LDSET_ID,createdAt:Date.now()};const w={...(cur.soloWk||{})};
-    if(v===""||Math.round(Number(v))===N(st.soloWeek))delete w[wk];else w[wk]=Math.max(0,Math.round(Number(v)));
+    const wks=Math.max(1,Number(val("weeks"))||1);if(v===""||(Math.round(Number(v))===N(st.soloWeek)&&wks===1))delete w[wk];else w[wk]=wks>1?{amt:Math.max(0,Math.round(Number(v))),weeks:wks}:Math.max(0,Math.round(Number(v)));
     put({...cur,kind:"ledgerset",id:LDSET_ID,soloWk:w});closeModal();render(true);toast("記好了")};
 }
 function ldSetModal(){
@@ -1701,7 +1707,7 @@ function schedPlan(rows){
 const wdTxt=x=>x[4]==="daily"?"每天":x[4]==="weekly"?"每週"+x[5].map(i=>WK[i]).join("、"):mds(x[0]);
 const SCHED_V=43;
 /* 頁面版本：改頁面（例如記帳）用這個，不會重跑排程 */
-const PAGE_V=63;
+const PAGE_V=64;
 let SCHED_KEEP=null;
 const isOldReels=p=>!p.type&&p.repeat&&/拍\s*reels/i.test(p.title||"")&&p.from!=="新固定排程";
 let autoBusy=false,autoDone=false;
