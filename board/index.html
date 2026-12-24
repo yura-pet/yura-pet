@@ -913,7 +913,7 @@ function ldDebtsModal(){
   window.__dbRow=()=>row({id:"",name:"",total:"",at:today(),monthly:""});
   $("#mf").onsubmit=ev=>{ev.preventDefault();
     const out=[...document.querySelectorAll("#dbList .dbrow")].map(el=>{const q=n=>el.querySelector(`[name=${n}]`).value.trim();
-      return{id:q("di")||"d"+uid(),name:q("dn"),total:Math.max(0,Math.round(Number(q("dt"))||0)),at:q("da")||today(),monthly:Math.max(0,Math.round(Number(q("dm"))||0)),periods:Math.max(0,Math.round(Number(q("dp"))||0)),startInc:Math.max(0,Math.round(Number(q("ds"))||0)),started:!!(st.debts.find(x=>x.id===q("di"))||{}).started}}).filter(d=>d.total>0||d.name);
+      return{id:q("di")||"d"+uid(),name:q("dn"),total:Math.max(0,Math.round(Number(q("dt"))||0)),at:q("da")||today(),monthly:Math.max(0,Math.round(Number(q("dm"))||0)),periods:Math.max(0,Math.round(Number(q("dp"))||0)),startInc:Math.max(0,Math.round(Number(q("ds"))||0)),started:!!(st.debts.find(x=>x.id===q("di"))||{}).started,day:(st.debts.find(x=>x.id===q("di"))||{}).day||""}}).filter(d=>d.total>0||d.name);
     const cur=items.get(LDSET_ID)||{kind:"ledgerset",id:LDSET_ID,createdAt:Date.now()};
     put({...cur,kind:"ledgerset",id:LDSET_ID,debts:out});closeModal();render(true);toast("已儲存")};
 }
@@ -1707,7 +1707,7 @@ function schedPlan(rows){
 const wdTxt=x=>x[4]==="daily"?"每天":x[4]==="weekly"?"每週"+x[5].map(i=>WK[i]).join("、"):mds(x[0]);
 const SCHED_V=43;
 /* 頁面版本：改頁面（例如記帳）用這個，不會重跑排程 */
-const PAGE_V=65;
+const PAGE_V=66;
 let SCHED_KEEP=null;
 const isOldReels=p=>!p.type&&p.repeat&&/拍\s*reels/i.test(p.title||"")&&p.from!=="新固定排程";
 let autoBusy=false,autoDone=false;
