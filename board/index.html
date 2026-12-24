@@ -636,7 +636,7 @@ const LDSET_ID="ledger_settings";
 const dflt=(v,d)=>v===undefined?d:v;
 // 金額都存在妳登入後才看得到的資料裡，網站程式碼不放妳的數字
 function ldSet(){const x=items.get(LDSET_ID)||{};return{bizPct:dflt(x.bizPct,15),taxPct:dflt(x.taxPct,10),shared:dflt(x.shared,0),sharedFrom:dflt(x.sharedFrom,""),
-  together:dflt(x.together,0),soloWeek:dflt(x.soloWeek,0),wallet:dflt(x.wallet,1000),hongbaoGoal:dflt(x.hongbaoGoal,0),hongbaoBy:dflt(x.hongbaoBy,""),filialOn:!!x.filialOn,filial:dflt(x.filial,0),skipBk:x.skipBk||{},filled:!!x.v2,cash:x.cash||{},
+  together:dflt(x.together,0),soloWeek:dflt(x.soloWeek,0),wallet:dflt(x.wallet,1000),hongbaoGoal:dflt(x.hongbaoGoal,0),hongbaoBy:dflt(x.hongbaoBy,""),filialOn:!!x.filialOn,filial:dflt(x.filial,0),skipBk:x.skipBk||{},filled:!!x.v2,cash:x.cash||{},hbLog:x.hbLog||{},soloWk:x.soloWk||{},
   debts:Array.isArray(x.debts)?x.debts:(N(x.debtTotal)?[{id:"d1",name:"",total:N(x.debtTotal),at:x.debtAt||"",monthly:N(x.debtMonth)}]:[]),acct:x.acct||{},avg:dflt(x.avg,2300),fixed:Array.isArray(x.fixed)?x.fixed:[]}}
 const acctName=(st,k)=>{const d=ACCTS.find(a=>a[0]===k);const nm=(st.acct||{})[k];return nm?`${d?d[1]:k}（${nm}）`:(d?d[1]:k)};
 // 還款：從記下總額那天起，記成「還款」的支出都會扣掉
@@ -657,10 +657,16 @@ const mDays=m=>{const[y,mm]=m.split("-").map(Number);return new Date(y,mm,0).get
 const bkOf=e=>OUTB.includes(e.bucket)?e.bucket:e.bucket==="food"?"solo":"shared";
 const N=v=>Number(v||0)||0;
 // 紅包：過年那天以前的每個月平均存（過年那個月也算最後一次）
+// 紅包：真的存進去的錢（每個月存了多少）
+const hbSavedBefore=(m,st)=>Object.entries(st.hbLog||{}).filter(([k])=>k<m).reduce((a,[,v])=>a+N(v),0);
+const hbSavedAll=st=>Object.values(st.hbLog||{}).reduce((a,v)=>a+N(v),0);
+// 自己吃：某一週（從週日開始）可以領多少，有特別改的週照改的
+const soloAmt=(wk0,st)=>{const o=(st.soloWk||{})[wk0];return o!==undefined&&o!==""?N(o):N(st.soloWeek)};
+function soloMonthWant(m,st){let v=Math.round(N(st.soloWeek)*mDays(m)/7);for(const[k,o]of Object.entries(st.soloWk||{}))if(k.slice(0,7)===m&&o!==""&&o!==undefined)v-=N(st.soloWeek)-N(o);return Math.max(v,0)}
 function hbMonthsLeft(m,st){const by=(st.hongbaoBy||"").slice(0,7);if(!by||m>by)return 0;let n=0;for(let x=m;x<by;x=mAdd(x,1))n++;return Math.max(n,1)}
 function ldMonthWant(m,st,hbBal){
   const left=hbMonthsLeft(m,st);
-  return{shared:st.sharedFrom&&m<st.sharedFrom?0:N(st.shared),together:N(st.together),solo:Math.round(N(st.soloWeek)*mDays(m)/7),
+  return{shared:st.sharedFrom&&m<st.sharedFrom?0:N(st.shared),together:N(st.together),solo:soloMonthWant(m,st),
     hongbao:left?Math.ceil(Math.max(N(st.hongbaoGoal)-hbBal,0)/left):0,filial:st.filialOn?N(st.filial):0,debt:debtWant(st,m),fixed:st.fixed.reduce((a,f)=>a+N(f.monthly),0)};
 }
 // 從第一筆記帳的月份一路算到 m（紅包基金和存款要累積）
@@ -682,7 +688,7 @@ function ldRun(m,st){
     const incManual=ME.filter(e=>e.io==="in"&&!e.bookingId).reduce((a,e)=>a+N(e.amount),0);
     const inc=incManual+incBk;
     const biz=Math.round(inc*st.bizPct/100),tax=Math.round(inc*st.taxPct/100);let rest=Math.max(inc-biz-tax,0);
-    const hbBefore=bal.hongbao,want=ldMonthWant(x,st,hbBefore),alloc={biz,tax},short={};
+    const hbBefore=hbSavedBefore(x,st),want=ldMonthWant(x,st,hbBefore),alloc={biz,tax},short={};
     for(const k of LD_ORDER){const g=Math.min(want[k],rest);alloc[k]=g;rest-=g;short[k]=want[k]-g}
     alloc.save=rest;
     const spent={};OUTB.forEach(k=>spent[k]=0);ME.filter(e=>e.io==="out").forEach(e=>{spent[bkOf(e)]+=N(e.amount)});
@@ -706,11 +712,11 @@ function rLedger(){
   const m0=tm+"-01",m1=tm+"-"+pad(mDays(tm));
   const tgL=outIn("together",m0,m1),tgLeft=N(st.together)-sum(tgL);
   const wk0=addDays(t,-pd(t).getDay()),wk1=addDays(wk0,6);
-  const soloWeek=N(st.soloWeek),soloMonth=Math.round(soloWeek*mDays(tm)/7),soloW=sum(outIn("solo",wk0,wk1)),soloM=sum(outIn("solo",m0,m1)),soloToday=sum(outIn("solo",t,t));
+  const soloBase=N(st.soloWeek),soloWeek=soloAmt(wk0,st),soloMonth=soloMonthWant(tm,st),soloW=sum(outIn("solo",wk0,wk1)),soloM=sum(outIn("solo",m0,m1)),soloToday=sum(outIn("solo",t,t));
   // 現金現在剩多少：妳自己點一點錢包後填（小錢包兩人共用，記餘額就好）
   const cashLine=(k,n)=>{const c=st.cash[k];return `<div class="small" style="margin-top:6px">${n}現在剩 <b>${c&&c.amt!==undefined&&c.amt!==""?money(c.amt):"還沒填"}</b>${c&&c.at?`（${mds(c.at)} 記的）`:""} <button class="sm ghost" data-act="ldCash" style="min-height:30px;padding:0 8px">更新</button></div>`};
   // 紅包
-  const rNow=ldRun(tm,st),hbSaved=rNow.bal.hongbao,hbGoal=N(st.hongbaoGoal),hbLeftM=hbMonthsLeft(tm,st);
+  const rNow=ldRun(tm,st),hbSaved=hbSavedAll(st),hbThisM=N((st.hbLog||{})[tm]),hbNeedM=rNow.want.hongbao,hbGoal=N(st.hongbaoGoal),hbLeftM=hbMonthsLeft(tm,st);
   const PL=st.debts.filter(d=>!debtActive(d));
   const DL=st.debts.filter(debtActive).map((d,i)=>{const left=debtLeft(st,d),mo=debtMonthly(d),pLeft=N(d.periods)?Math.max(N(d.periods)-debtPaysCount(st,d),left?1:0):0;
     return{...d,nm:d.name||("還款 "+(i+1)),left,mo,pLeft,months:pLeft||(mo?Math.ceil(left/mo):0)}});
@@ -738,9 +744,9 @@ function rLedger(){
     <div class="grid g2" style="margin-bottom:16px">
       <div class="card"><div class="muted small">自己吃：這週還剩（${mds(wk0)}–${mds(wk1)}）</div>
         <div class="big" style="${soloWeek-soloW<0?"color:var(--red)":""}">${soloWeek-soloW<0?"超過 "+money(soloW-soloWeek):money(soloWeek-soloW)}</div>
-        <div class="small muted">每週日領 ${money(soloWeek)}・今天花了 ${money(soloToday)}・這個月還剩 ${sMoney(soloMonth-soloM)}</div>
+        <div class="small muted">${soloWeek!==soloBase?`這週領 ${money(soloWeek)}・之後每週日領 ${money(soloBase)}`:`每週日領 ${money(soloWeek)}`}・今天花了 ${money(soloToday)}・這個月還剩 ${sMoney(soloMonth-soloM)}</div>
         ${cashLine("mine","我的錢包")}
-        <div class="ldbtns" style="margin-top:10px"><button class="sm pri" data-act="ldNew" data-io="out" data-b="solo">＋ 記自己吃</button></div></div>
+        <div class="ldbtns" style="margin-top:10px"><button class="sm pri" data-act="ldNew" data-io="out" data-b="solo">＋ 記自己吃</button><button class="sm" data-act="ldSoloWk" data-wk="${wk0}">這週改金額</button></div></div>
       <div class="card"><div class="muted small">一起吃（小錢包）：這個月還剩</div>
         <div class="big" style="${tgLeft<0?"color:var(--red)":""}">${tgLeft<0?"超過 "+money(-tgLeft):money(tgLeft)}</div>
         <div class="small muted">每月 ${money(st.together)}・這個月放了 ${tgL.length} 次，共 ${money(sum(tgL))}</div>
@@ -749,7 +755,8 @@ function rLedger(){
       <div class="card"><div class="muted small">紅包基金${st.hongbaoBy?`（${md(st.hongbaoBy)} 前）`:""}</div>
         <div class="big" style="${hbSaved<0?"color:var(--red)":""}">${sMoney(hbSaved)} <span class="small muted" style="font-size:16px">/ ${money(hbGoal)}</span></div>
         <div class="bar" style="margin:8px 0"><i style="width:${hbGoal?Math.max(0,Math.min(100,Math.round(hbSaved/hbGoal*100))):0}%;background:#e07a5f"></i></div>
-        <div class="small muted">${hbSaved>=hbGoal?"存滿了":`還差 ${money(hbGoal-Math.max(hbSaved,0))}`}${hbLeftM&&hbSaved<hbGoal?`・這個月要存 ${money(rNow.want.hongbao)}`:""}</div></div>
+        <div class="small muted">${hbSaved>=hbGoal?"存滿了":`還差 ${money(hbGoal-Math.max(hbSaved,0))}`}${hbLeftM&&hbSaved<hbGoal&&hbNeedM?`・這個月要存 ${money(hbNeedM)}，已存 ${money(hbThisM)}`:""}</div>
+        <div class="ldbtns" style="margin-top:10px"><button class="sm pri" data-act="ldHb">我存了紅包錢</button></div></div>
       ${st.debts.length?`<div class="card"><div class="muted small">還款還剩（${DL.length} 筆${PL.length?`，另有 ${PL.length} 筆先暫停`:""}）</div>
         <div class="big">${dRemain?money(dRemain):"都還清了"}</div>
         ${DL.map(d=>`<div class="bkrow"><div class="bh"><b>${esc(d.nm)}</b><span class="left">${d.left?"剩 "+money(d.left):"還清了"}</span></div>
@@ -815,7 +822,7 @@ function ldFixedModal(){
     put({...cur,kind:"ledgerset",id:LDSET_ID,fixed:out});closeModal();render(true);toast("已儲存")};
 }
 // 貼上設定：Claude 在對話裡給妳一段 YURA-LEDGER 開頭的文字，貼進來就把金額填好（數字不放在網站程式碼裡）
-const LD_IMPORT_KEYS=["bizPct","taxPct","shared","sharedFrom","together","soloWeek","wallet","hongbaoGoal","hongbaoBy","filialOn","filial","avg","acct","debts","fixed","cash"];
+const LD_IMPORT_KEYS=["bizPct","taxPct","shared","sharedFrom","together","soloWeek","wallet","hongbaoGoal","hongbaoBy","filialOn","filial","avg","acct","debts","fixed","cash","soloWk","hbLog"];
 function ldImportModal(){
   openModal(`<h3>貼上設定</h3><form class="form" id="mf"><p class="small muted" style="margin:0">把 Claude 給妳的那段文字（開頭是 YURA-LEDGER）整段貼進來，按「套用」。之後還是可以在「改金額」「改還款」自己改。</p>
     <textarea name="code" style="min-height:140px" placeholder="YURA-LEDGER ..." required></textarea><p class="small" id="impMsg" style="margin:0;color:var(--red)"></p>
@@ -829,6 +836,9 @@ function ldImportModal(){
     for(const k of ["bizPct","taxPct","shared","together","soloWeek","wallet","hongbaoGoal","filial","avg"])if(k in pick&&!okNum(pick[k])){msg.textContent="裡面有讀不懂的數字";return}
     for(const k of ["sharedFrom","hongbaoBy"])if(k in pick)pick[k]=String(pick[k]).slice(0,10);
     if("filialOn" in pick)pick.filialOn=!!pick.filialOn;
+    const cleanMap=(o,re)=>Object.fromEntries(Object.entries(o&&typeof o==="object"?o:{}).filter(([k,v])=>re.test(k)&&okNum(v)).slice(0,60));
+    if("soloWk" in pick)pick.soloWk={...(ldSet().soloWk||{}),...cleanMap(pick.soloWk,/^\d{4}-\d{2}-\d{2}$/)};
+    if("hbLog" in pick)pick.hbLog={...(ldSet().hbLog||{}),...cleanMap(pick.hbLog,/^\d{4}-\d{2}$/)};
     const clean=a=>Array.isArray(a)?a.filter(x=>x&&typeof x==="object").slice(0,20).map(x=>Object.fromEntries(Object.entries(x).filter(([k,v])=>["id","name","total","at","monthly","periods","startInc","started"].includes(k)&&(typeof v==="number"||typeof v==="string"||typeof v==="boolean")).map(([k,v])=>[k,typeof v==="string"?v.slice(0,40):v]))):[];
     if(pick.debts)pick.debts=clean(pick.debts).map((d,i)=>({...d,id:d.id||"d"+uid()+i}));
     if(pick.fixed)pick.fixed=clean(pick.fixed).map((d,i)=>({...d,id:d.id||"f"+uid()+i}));
@@ -864,6 +874,27 @@ function ldCashModal(){
   $("#mf").onsubmit=ev=>{ev.preventDefault();const now=today(),cur=items.get(LDSET_ID)||{kind:"ledgerset",id:LDSET_ID,createdAt:Date.now()};const old=cur.cash||{};
     const one=(k)=>{const v=val(k);if(v==="")return old[k];const n=Math.max(0,Math.round(Number(v)));return old[k]&&old[k].amt===n?old[k]:{amt:n,at:now}};
     put({...cur,kind:"ledgerset",id:LDSET_ID,cash:JSON.parse(JSON.stringify({pouch:one("pouch"),mine:one("mine")}))});closeModal();render(true);toast("記好了")};
+}
+function ldHbModal(){
+  const st=ldSet(),m=today().slice(0,7),cur0=N((st.hbLog||{})[m]);
+  openModal(`<h3>紅包基金</h3><form class="form" id="mf">
+    <p class="small muted" style="margin:0">真的轉進存款帳戶（或放進紅包袋）的錢才算。</p>
+    <label>這次存了多少（NT$）<input name="add" type="number" inputmode="numeric" min="0" step="1" placeholder="0"></label>
+    <label>或直接改：這個月總共存了（NT$）<input name="tot" type="number" inputmode="numeric" min="0" step="1" value="${cur0}"></label>
+    <div class="mfoot"><button type="button" data-act="close">取消</button><button class="pri" type="submit">儲存</button></div></form>`);
+  $("#mf").onsubmit=ev=>{ev.preventDefault();const add=Math.max(0,Math.round(Number(val("add")||0))),tot=val("tot")===""?cur0:Math.max(0,Math.round(Number(val("tot"))));
+    const v=(tot!==cur0?tot:cur0)+add;const cur=items.get(LDSET_ID)||{kind:"ledgerset",id:LDSET_ID,createdAt:Date.now()};
+    put({...cur,kind:"ledgerset",id:LDSET_ID,hbLog:{...(cur.hbLog||{}),[m]:v}});closeModal();render(true);toast("記好了")};
+}
+function ldSoloWkModal(wk){
+  const st=ldSet();if(!/^\d{4}-\d{2}-\d{2}$/.test(wk||""))return;const o=(st.soloWk||{})[wk];
+  openModal(`<h3>這週自己吃（${mds(wk)} 起）</h3><form class="form" id="mf">
+    <p class="small muted" style="margin:0">只改這一週。平常每週日領 ${money(st.soloWeek)}，在「改金額」裡改。</p>
+    <label>這週可以用（NT$）<input name="amt" type="number" inputmode="numeric" min="0" step="1" value="${o!==undefined?esc(o):N(st.soloWeek)}"></label>
+    <div class="mfoot"><button type="button" data-act="close">取消</button><button class="pri" type="submit">儲存</button></div></form>`);
+  $("#mf").onsubmit=ev=>{ev.preventDefault();const v=val("amt");const cur=items.get(LDSET_ID)||{kind:"ledgerset",id:LDSET_ID,createdAt:Date.now()};const w={...(cur.soloWk||{})};
+    if(v===""||Math.round(Number(v))===N(st.soloWeek))delete w[wk];else w[wk]=Math.max(0,Math.round(Number(v)));
+    put({...cur,kind:"ledgerset",id:LDSET_ID,soloWk:w});closeModal();render(true);toast("記好了")};
 }
 function ldSetModal(){
   const st=ldSet();const f=(n,l,v,ph)=>`<label>${l}<input name="${n}" type="number" inputmode="numeric" min="0" step="1" value="${esc(v??"")}" placeholder="${ph||"0"}"></label>`;
@@ -1100,6 +1131,8 @@ document.addEventListener("click",e=>{
   if(a==="ldNew"){const d=ldMonth===today().slice(0,7)?today():ldMonth+"-01";if(g.dataset.b&&ldMonth!==today().slice(0,7))ldMonth=today().slice(0,7);return ledgerModal({kind:"ledger",id:"ld"+uid(),io:g.dataset.io,date:g.dataset.b?today():d,source:"溝通",amount:g.dataset.amt?Number(g.dataset.amt):"",bucket:g.dataset.b||"shared",debtId:g.dataset.debt||undefined,note:"",createdAt:Date.now()})}
   if(a==="ldSet")return ldSetModal();
   if(a==="ldCash")return ldCashModal();
+  if(a==="ldHb")return ldHbModal();
+  if(a==="ldSoloWk")return ldSoloWkModal(g.dataset.wk);
   if(a==="ldDebts")return ldDebtsModal();
   if(a==="ldFixed")return ldFixedModal();
   if(a==="ldImport")return ldImportModal();
@@ -1586,7 +1619,7 @@ function schedPlan(rows){
 const wdTxt=x=>x[4]==="daily"?"每天":x[4]==="weekly"?"每週"+x[5].map(i=>WK[i]).join("、"):mds(x[0]);
 const SCHED_V=43;
 /* 頁面版本：改頁面（例如記帳）用這個，不會重跑排程 */
-const PAGE_V=55;
+const PAGE_V=56;
 let SCHED_KEEP=null;
 const isOldReels=p=>!p.type&&p.repeat&&/拍\s*reels/i.test(p.title||"")&&p.from!=="新固定排程";
 let autoBusy=false,autoDone=false;
@@ -1768,7 +1801,9 @@ let verBusy=false;
 async function checkNewVersion(){
   if(verBusy||typeof fetch!=="function")return;verBusy=true;
   try{const r=await fetch(location.pathname+"?nc="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const PAGE_V=(\d+)/)||t.match(/const SCHED_V=(\d+)/);
-    if(m&&+m[1]>PAGE_V&&!autoBusy){location.replace(location.pathname+"?v="+m[1]+location.hash);return}}catch(e){}
+    if(m&&+m[1]>PAGE_V&&!autoBusy){let tried="";try{tried=sessionStorage.getItem("pvTry")||""}catch(e){}
+      // 同一個新版本只自動換一次，避免手機一直拿到舊頁面、一直重新整理
+      if(tried!==m[1]){try{sessionStorage.setItem("pvTry",m[1])}catch(e){}location.replace(location.pathname+"?v="+m[1]+location.hash);return}}}catch(e){}
   verBusy=false;
 }
 const nowHM=()=>{const d=new Date();return pad(d.getHours())+":"+pad(d.getMinutes())};
