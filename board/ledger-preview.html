@@ -632,7 +632,7 @@ const LDSET_ID="ledger_settings";
 const dflt=(v,d)=>v===undefined?d:v;
 // 金額都存在妳登入後才看得到的資料裡，網站程式碼不放妳的數字
 function ldSet(){const x=items.get(LDSET_ID)||{};return{bizPct:dflt(x.bizPct,15),taxPct:dflt(x.taxPct,10),shared:dflt(x.shared,0),sharedFrom:dflt(x.sharedFrom,""),
-  together:dflt(x.together,0),solo:dflt(x.solo,0),wallet:dflt(x.wallet,1000),hongbaoGoal:dflt(x.hongbaoGoal,0),hongbaoBy:dflt(x.hongbaoBy,""),filialOn:!!x.filialOn,filial:dflt(x.filial,0),skipBk:x.skipBk||{},filled:!!x.v2,cash:x.cash||{}}}
+  together:dflt(x.together,0),soloWeek:dflt(x.soloWeek,0),wallet:dflt(x.wallet,1000),hongbaoGoal:dflt(x.hongbaoGoal,0),hongbaoBy:dflt(x.hongbaoBy,""),filialOn:!!x.filialOn,filial:dflt(x.filial,0),skipBk:x.skipBk||{},filled:!!x.v2,cash:x.cash||{}}}
 const ldEntries=()=>all("ledger");
 const mAdd=(m,n)=>{const[y,mm]=m.split("-").map(Number);const d=new Date(y,mm-1+n,1);return d.getFullYear()+"-"+pad(d.getMonth()+1)};
 const mLabel=m=>{const[y,mm]=m.split("-").map(Number);return y+"年"+mm+"月"};
@@ -643,7 +643,7 @@ const N=v=>Number(v||0)||0;
 function hbMonthsLeft(m,st){const by=(st.hongbaoBy||"").slice(0,7);if(!by||m>by)return 0;let n=0;for(let x=m;x<by;x=mAdd(x,1))n++;return Math.max(n,1)}
 function ldMonthWant(m,st,hbBal){
   const left=hbMonthsLeft(m,st);
-  return{shared:st.sharedFrom&&m<st.sharedFrom?0:N(st.shared),together:N(st.together),solo:N(st.solo),
+  return{shared:st.sharedFrom&&m<st.sharedFrom?0:N(st.shared),together:N(st.together),solo:Math.round(N(st.soloWeek)*mDays(m)/7),
     hongbao:left?Math.ceil(Math.max(N(st.hongbaoGoal)-hbBal,0)/left):0,filial:st.filialOn?N(st.filial):0};
 }
 // 從第一筆記帳的月份一路算到 m（紅包基金和存款要累積）
@@ -678,7 +678,7 @@ function rLedger(){
   const m0=tm+"-01",m1=tm+"-"+pad(mDays(tm));
   const tgL=outIn("together",m0,m1),tgLeft=N(st.together)-sum(tgL);
   const wk0=addDays(t,-pd(t).getDay()),wk1=addDays(wk0,6);
-  const soloWeek=Math.round(N(st.solo)/mDays(tm)*7),soloW=sum(outIn("solo",wk0,wk1)),soloM=sum(outIn("solo",m0,m1)),soloToday=sum(outIn("solo",t,t));
+  const soloWeek=N(st.soloWeek),soloMonth=Math.round(soloWeek*mDays(tm)/7),soloW=sum(outIn("solo",wk0,wk1)),soloM=sum(outIn("solo",m0,m1)),soloToday=sum(outIn("solo",t,t));
   // 現金現在剩多少：妳自己點一點錢包後填（小錢包兩人共用，記餘額就好）
   const cashLine=(k,n)=>{const c=st.cash[k];return `<div class="small" style="margin-top:6px">${n}現在剩 <b>${c&&c.amt!==undefined&&c.amt!==""?money(c.amt):"還沒填"}</b>${c&&c.at?`（${mds(c.at)} 記的）`:""} <button class="sm ghost" data-act="ldCash" style="min-height:30px;padding:0 8px">更新</button></div>`};
   // 紅包
@@ -686,7 +686,7 @@ function rLedger(){
   const rows=BUCKETS.filter(b=>b[0]!=="filial"||st.filialOn||r.spent.filial).map(([k,n,col,acc])=>{const a=r.alloc[k],sp=r.spent[k],left=a-sp;
     const pct=a?Math.min(100,Math.round(sp/a*100)):(sp?100:0);
     const note=k==="biz"?`收入的 ${st.bizPct}%`:k==="tax"?`收入的 ${st.taxPct}%`:k==="save"?"付完上面的，剩下的都存":
-      k==="shared"?(r.want.shared?`每月 ${money(st.shared)}`:st.sharedFrom&&N(st.shared)?`從 ${mLabel(st.sharedFrom)} 開始`:"金額還沒填"):k==="together"?`每月 ${money(st.together)}`:k==="solo"?`每月 ${money(st.solo)}，一週約 ${money(Math.round(N(st.solo)/mDays(m)*7))}`:k==="hongbao"?(r.want.hongbao?`這個月要存 ${money(r.want.hongbao)}`:"這個月不用存"):`每月 ${money(st.filial)}`;
+      k==="shared"?(r.want.shared?`每月 ${money(st.shared)}`:st.sharedFrom&&N(st.shared)?`從 ${mLabel(st.sharedFrom)} 開始`:"金額還沒填"):k==="together"?`每月 ${money(st.together)}`:k==="solo"?`每週 ${money(st.soloWeek)}，這個月約 ${money(r.want.solo)}`:k==="hongbao"?(r.want.hongbao?`這個月要存 ${money(r.want.hongbao)}`:"這個月不用存"):`每月 ${money(st.filial)}`;
     const sh=r.short[k]>0?`，還差 ${money(r.short[k])}`:"";
     return `<div class="bkrow"><div class="bh"><b><span class="dot" style="background:${col}"></span> ${n}</b><span class="left ${left<0?"neg":""}">${left<0?"超支 "+money(-left):"剩 "+money(left)}</span></div>
       <div class="bn">${esc(acc)}・分到 ${money(a)}・花了 ${money(sp)}・${esc(note+sh)}</div><div class="bar"><i class="${sp>a?"over":""}" style="width:${pct}%;${sp>a?"":"background:"+col}"></i></div></div>`}).join("");
@@ -702,7 +702,7 @@ function rLedger(){
     <div class="grid g2" style="margin-bottom:16px">
       <div class="card"><div class="muted small">自己吃：這週還剩（${mds(wk0)}–${mds(wk1)}）</div>
         <div class="big" style="${soloWeek-soloW<0?"color:var(--red)":""}">${soloWeek-soloW<0?"超過 "+money(soloW-soloWeek):money(soloWeek-soloW)}</div>
-        <div class="small muted">這週 ${money(soloWeek)}，週日領現金・今天花了 ${money(soloToday)}・這個月還剩 ${sMoney(N(st.solo)-soloM)}</div>
+        <div class="small muted">每週日領 ${money(soloWeek)}・今天花了 ${money(soloToday)}・這個月還剩 ${sMoney(soloMonth-soloM)}</div>
         ${cashLine("mine","我的錢包")}
         <div class="ldbtns" style="margin-top:10px"><button class="sm pri" data-act="ldNew" data-io="out" data-b="solo">＋ 記自己吃</button></div></div>
       <div class="card"><div class="muted small">一起吃（小錢包）：這個月還剩</div>
@@ -765,7 +765,7 @@ function ldSetModal(){
     <div class="two"><label>事業支出（收入的 %）<input name="biz" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="${esc(st.bizPct)}" required></label><label>稅和預備金（收入的 %）<input name="tax" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="${esc(st.taxPct)}" required></label></div>
     <div class="two">${f("shared","共同帳戶（每月 NT$）",st.shared)}<label>共同帳戶從哪個月開始<input name="sharedFrom" type="month" value="${esc(st.sharedFrom)}"></label></div>
     <div class="two">${f("together","一起吃（每月 NT$）",st.together)}${f("wallet","每次放進小錢包（NT$）",st.wallet)}</div>
-    <div class="two">${f("solo","自己吃（每月 NT$）",st.solo)}${f("hongbaoGoal","紅包基金目標（NT$）",st.hongbaoGoal)}</div>
+    <div class="two">${f("soloWeek","自己吃（每週日領 NT$）",st.soloWeek)}${f("hongbaoGoal","紅包基金目標（NT$）",st.hongbaoGoal)}</div>
     <div class="two"><label>紅包要在哪天前存滿<input name="hongbaoBy" type="date" value="${esc(st.hongbaoBy)}"></label>${f("filial","孝親費（每月 NT$）",st.filial)}</div>
     <label class="checkline"><input type="checkbox" name="filialOn" ${st.filialOn?"checked":""}> 開始給孝親費（現在先不勾）</label>
     <div class="mfoot"><button type="button" data-act="close">取消</button><button class="pri" type="submit">儲存</button></div></form>`);
@@ -773,7 +773,7 @@ function ldSetModal(){
     if(!(b>=0&&t>=0)||b+t>100){toast("兩個比例加起來不能超過 100%");return}
     const num=v=>v===""?0:Math.max(0,Math.round(Number(v)));
     const cur=items.get(LDSET_ID)||{kind:"ledgerset",id:LDSET_ID,createdAt:Date.now()};
-    put({...cur,kind:"ledgerset",id:LDSET_ID,bizPct:b,taxPct:t,v2:true,shared:num(val("shared")),sharedFrom:val("sharedFrom"),together:num(val("together")),solo:num(val("solo")),wallet:num(val("wallet"))||1000,hongbaoGoal:num(val("hongbaoGoal")),hongbaoBy:val("hongbaoBy"),filial:num(val("filial")),filialOn:!!val("filialOn")});closeModal();render(true);toast("已儲存")};
+    put({...cur,kind:"ledgerset",id:LDSET_ID,bizPct:b,taxPct:t,v2:true,shared:num(val("shared")),sharedFrom:val("sharedFrom"),together:num(val("together")),soloWeek:num(val("soloWeek")),wallet:num(val("wallet"))||1000,hongbaoGoal:num(val("hongbaoGoal")),hongbaoBy:val("hongbaoBy"),filial:num(val("filial")),filialOn:!!val("filialOn")});closeModal();render(true);toast("已儲存")};
 }
 function rMoney(){
   $("#segLedger").classList.toggle("on",moneyTab==="ledger");$("#segRecv").classList.toggle("on",moneyTab==="recv");
@@ -1467,7 +1467,7 @@ function schedPlan(rows){
 const wdTxt=x=>x[4]==="daily"?"每天":x[4]==="weekly"?"每週"+x[5].map(i=>WK[i]).join("、"):mds(x[0]);
 const SCHED_V=43;
 /* 頁面版本：改頁面（例如記帳）用這個，不會重跑排程 */
-const PAGE_V=46;
+const PAGE_V=47;
 let SCHED_KEEP=null;
 const isOldReels=p=>!p.type&&p.repeat&&/拍\s*reels/i.test(p.title||"")&&p.from!=="新固定排程";
 let autoBusy=false,autoDone=false;
@@ -1657,7 +1657,7 @@ async function firebase(){
   if(F)return F;
   const T=new Date();const p2=n=>String(n).padStart(2,"0");const D=o=>{const d=new Date(T);d.setDate(d.getDate()+o);return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())};
   const store={bookings:new Map([["b1",{customerName:"小美",pet:"Kumo",service:"一般溝通 30 分鐘",date:D(-3),time:"19:00",status:"done",total:2380,deposit:0,depositPaid:false,balancePaid:true,paidAt:D(-3)}],["b2",{customerName:"阿哲",pet:"八寶粥",service:"溝通＋似顏繪套組",date:D(-1),time:"20:00",status:"done",total:3680,deposit:1000,depositPaid:true,balancePaid:false}]]),
-    plans:new Map([["ledger_settings",{type:"ledgerset",data:{v2:true,bizPct:15,taxPct:10,shared:9000,sharedFrom:D(0).slice(0,7),together:2000,solo:3000,wallet:1000,hongbaoGoal:5000,hongbaoBy:D(60),cash:{pouch:{amt:300,at:D(0)}}}}],
+    plans:new Map([["ledger_settings",{type:"ledgerset",data:{v2:true,bizPct:15,taxPct:10,shared:9000,sharedFrom:D(0).slice(0,7),together:2000,soloWeek:700,wallet:1000,hongbaoGoal:5000,hongbaoBy:D(60),cash:{pouch:{amt:300,at:D(0)}}}}],
       ["l1",{type:"ledger",data:{io:"in",date:D(-10),amount:3080,source:"溝通",note:"Luna 的客人"}}],["l2",{type:"ledger",data:{io:"in",date:D(-6),amount:4500,source:"似顏繪",note:"兩幅"}}],
       ["l3",{type:"ledger",data:{io:"out",date:D(0),amount:1000,bucket:"together",note:"放進小錢包（我出的那份）"}}],["l4",{type:"ledger",data:{io:"out",date:D(-2),amount:650,bucket:"biz",note:"畫框"}}],["l6",{type:"ledger",data:{io:"out",date:D(0),amount:120,bucket:"solo",note:""}}],["l5",{type:"ledger",data:{io:"out",date:D(-1),amount:600,bucket:"hongbao",note:"紅包"}}],
       ["meta_sched_v",{type:"meta",data:{v:99,genTo:"2099-01-01"}}],["meta_backup_1224",{type:"meta",data:{count:0,items:[]}}],["meta_sched_1218",{type:"meta",data:{}}]]),arts:new Map(),settings:new Map(),taken:new Map()};
