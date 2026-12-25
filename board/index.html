@@ -902,7 +902,7 @@ function ldImportModal(){
     if(pick.debts)pick.debts=clean(pick.debts).map((d,i)=>({...d,id:d.id||"d"+uid()+i}));
     if(pick.fixed)pick.fixed=clean(pick.fixed).map((d,i)=>({...d,id:d.id||"f"+uid()+i}));
     if(pick.acct)pick.acct=Object.fromEntries(Object.entries(pick.acct).filter(([k,v])=>ACCTS.some(a=>a[0]===k)&&typeof v==="string").map(([k,v])=>[k,v.slice(0,20)]));
-    if(pick.cash){const c={};for(const k of ["pouch","mine"]){const x=pick.cash[k];if(x&&okNum(x.amt))c[k]={amt:x.amt,at:String(x.at||today()).slice(0,10)}}pick.cash=c}
+    if(pick.cash){const c={};for(const k of ["pouch","mine"]){const x=pick.cash[k];if(x&&okNum(x.amt))c[k]={amt:x.amt,at:String(x.at||today()).slice(0,10)}}pick.cash={...(ldSet().cash||{}),...c}}
     if("billsDel" in pick){const ids=new Set((Array.isArray(pick.billsDel)?pick.billsDel:[]).map(String));pick.bills=(pick.bills||ldSet().bills).filter(b=>!ids.has(b.id));ldEntries().filter(e=>e.billId&&ids.has(e.billId)).forEach(e=>del(e.id));delete pick.billsDel}
     if("undoPouch" in pick){const ds=new Set((Array.isArray(pick.undoPouch)?pick.undoPouch:[]).map(String));ldEntries().filter(e=>e.io==="out"&&e.bucket==="together"&&ds.has(e.date)&&/^放進小錢包/.test(e.note||"")).forEach(e=>del(e.id));delete pick.undoPouch}
     const cur=items.get(LDSET_ID)||{kind:"ledgerset",id:LDSET_ID,createdAt:Date.now()};
@@ -1741,7 +1741,7 @@ function schedPlan(rows){
 const wdTxt=x=>x[4]==="daily"?"每天":x[4]==="weekly"?"每週"+x[5].map(i=>WK[i]).join("、"):mds(x[0]);
 const SCHED_V=45;
 /* 頁面版本：改頁面（例如記帳）用這個，不會重跑排程 */
-const PAGE_V=70;
+const PAGE_V=71;
 let SCHED_KEEP=null;
 const isOldReels=p=>!p.type&&p.repeat&&/拍\s*reels/i.test(p.title||"")&&p.from!=="新固定排程";
 let autoBusy=false,autoDone=false;
